@@ -1,0 +1,17 @@
+# Confirmed strengths & preferences stated by the candidate.
+# Read by src/strengths.py for the cover-letter pipeline; master_resume.md stays untouched.
+
+search_center: "Austin, TX"
+
+strengths:
+  - topic: "API Reliability & Observability"
+    depth: "hands-on"
+    anchors: ["opentelemetry", "grafana", "observability", "slo", "monitoring"]
+    fact: "Hands-on experience instrumenting production services with OpenTelemetry traces and SLO dashboards."
+  - topic: "GraphQL"
+    depth: "contact"
+    anchors: ["graphql"]
+    fact: "Worked with GraphQL endpoints on a customer analytics portal (exposure, primary strength is REST/FastAPI)."
+
+traits:
+  - "Pragmatic engineer who values clear documentation, automated tests, and direct team communication."

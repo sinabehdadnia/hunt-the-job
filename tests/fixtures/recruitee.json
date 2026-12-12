@@ -1,0 +1,14 @@
+{"offers": [{
+  "id": 2640679,
+  "title": "Senior Cloud Engineer*",
+  "company_name": "inovex GmbH",
+  "careers_url": "https://inovex.recruitee.com/o/senior-cloud-engineer",
+  "locations": [{"name": "Köln", "country": "Deutschland"}, {"name": "Karlsruhe", "country": "Deutschland"}],
+  "remote": true, "hybrid": false, "on_site": false,
+  "published_at": "2026-11-10 09:26:14 UTC",
+  "employment_type_code": "fulltime_permanent",
+  "department": "Cloud & Infrastructure",
+  "salary": {"min": null, "max": null, "currency": null, "period": null},
+  "description": "<h2>Was du bei uns bewegen kannst</h2><ul><li>Kubernetes-Plattformen betreiben</li></ul>",
+  "requirements": "<p>Erfahrung mit Terraform</p>"
+}]}

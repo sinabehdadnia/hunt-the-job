@@ -1,0 +1,10 @@
+{"totalFound": 1, "content": [{
+  "id": "744000160164122",
+  "name": "Staff MLOps Engineer (m/f/d)",
+  "company": {"identifier": "SIXT", "name": "SIXT"},
+  "releasedDate": "2026-11-06T10:00:00.000Z",
+  "location": {"city": "Munich", "country": "de", "remote": false, "hybrid": true, "fullLocation": "Munich, BY, Germany"},
+  "typeOfEmployment": {"label": "Full-time"},
+  "department": {"label": "Data Science"},
+  "ref": "https://api.smartrecruiters.com/v1/companies/Sixt/postings/744000160164122"
+}]}

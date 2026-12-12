@@ -1,0 +1,12 @@
+[{
+  "id": "0b3c9cae-c330-440e-8e65-a001b07a7ff0",
+  "text": "Platform Engineer",
+  "categories": {"commitment": "Full Time", "department": "Engineering", "location": "Berlin", "team": "Platform",
+                 "allLocations": ["Berlin", "Köln"]},
+  "workplaceType": "hybrid",
+  "createdAt": 1783347760971,
+  "hostedUrl": "https://jobs.lever.co/reply/0b3c9cae-c330-440e-8e65-a001b07a7ff0",
+  "descriptionBody": "<div>Du baust unsere <b>Platform</b> mit Kubernetes.</div>",
+  "lists": [{"text": "Aufgaben", "content": "<li>CI/CD mit GitLab</li><li>Terraform</li>"}],
+  "additional": "<div>Wir bieten flexible Arbeitszeiten.</div>"
+}]

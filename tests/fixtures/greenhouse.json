@@ -1,0 +1,12 @@
+{"jobs": [{
+  "id": 8899648002,
+  "title": "Senior Platform Engineer",
+  "company_name": "Northstar Labs",
+  "location": {"name": "Austin, TX"},
+  "offices": [{"id": 1, "name": "Northstar (Austin)", "location": "Austin, Texas, US"}],
+  "departments": [{"id": 2, "name": "Platform Engineering"}],
+  "absolute_url": "https://careers.northstar.example/apply/8899648002?gh_jid=8899648002",
+  "first_published": "2026-11-04T09:31:26-05:00",
+  "updated_at": "2026-11-12T02:17:57-05:00",
+  "content": "&lt;p&gt;We are expanding our &lt;strong&gt;Kubernetes&lt;/strong&gt; platform.&amp;nbsp;&lt;/p&gt;&lt;ul&gt;&lt;li&gt;Terraform and GitLab CI&lt;/li&gt;&lt;li&gt;Operating Prometheus&lt;/li&gt;&lt;/ul&gt;"
+}]}

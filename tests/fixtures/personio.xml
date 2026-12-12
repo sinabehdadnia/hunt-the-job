@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<workzag-jobs>
+<position>
+  <id>2890008</id>
+  <subcompany>adorsys GmbH &amp; Co KG</subcompany>
+  <office>Homeoffice</office>
+  <department>Operations</department>
+  <name>DevOps Engineer (m/w/d)</name>
+  <jobDescriptions>
+    <jobDescription><name>Deine Aufgaben</name><value><![CDATA[<ul><li>Betrieb von Kubernetes-Clustern</li><li>CI/CD mit GitLab</li></ul>]]></value></jobDescription>
+    <jobDescription><name>Dein Profil</name><value><![CDATA[<p>Erfahrung mit Terraform und Linux.</p>]]></value></jobDescription>
+  </jobDescriptions>
+  <employmentType>permanent</employmentType>
+  <schedule>full-time</schedule>
+  <keywords>DevOps,Kubernetes</keywords>
+  <createdAt>2026-11-16T10:00:00+00:00</createdAt>
+  <salaryInformation>
+    <min>60000.00</min><max>75000.00</max><currencyCode>EUR</currencyCode><type>yearly</type>
+  </salaryInformation>
+</position>
+</workzag-jobs>

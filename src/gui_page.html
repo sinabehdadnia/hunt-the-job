@@ -1,0 +1,576 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hunt the Job — Local-First Job Search Assistant</title>
+  <link rel="stylesheet" href="/assets/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Left Navigation Rail -->
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-mark">H</div>
+        <div>
+          <div class="brand-title">Hunt the Job</div>
+          <div class="brand-sub">Private · Local-first</div>
+        </div>
+      </div>
+
+      <nav class="nav-list" aria-label="Main navigation">
+        <button class="nav-item active" data-view="discover" id="navDiscover">
+          <span class="nav-left">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+            <span>Find Jobs</span>
+          </span>
+          <span class="nav-badge" id="badgeInbox">0</span>
+        </button>
+        <button class="nav-item" data-view="pipeline" id="navPipeline">
+          <span class="nav-left">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="14" x="2" y="7" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>
+            <span>Saved Jobs</span>
+          </span>
+          <span class="nav-badge" id="badgeSaved">0</span>
+        </button>
+        <button class="nav-item" data-view="memory" id="navMemory">
+          <span class="nav-left">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>
+            <span>Saved Facts &amp; Style</span>
+          </span>
+          <span class="nav-badge" id="badgeMemory">0</span>
+        </button>
+        <button class="nav-item" data-view="settings" id="navSettings">
+          <span class="nav-left">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="4" x2="20" y1="21" y2="21"/><line x1="4" x2="20" y1="14" y2="14"/><line x1="4" x2="20" y1="7" y2="7"/><circle cx="9" cy="7" r="2"/><circle cx="15" cy="14" r="2"/><circle cx="11" cy="21" r="2"/></svg>
+            <span>Setup &amp; Settings</span>
+          </span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="status-pill" id="llmSrvBadge" title="AI model connection status">
+          <span class="dot" id="llmDot"></span>
+          <span id="llmStatusText">Checking AI model…</span>
+        </div>
+        <button class="theme-btn" id="btnTheme" type="button">
+          <span class="row" style="gap:7px;">
+            <span id="themeIcon"></span>
+            <span id="themeLabel">Dark mode</span>
+          </span>
+          <kbd>T</kbd>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-title" id="topbarTitle">Find Jobs</div>
+        <div class="topbar-right">
+          <select id="provider" class="select" style="width:auto;min-width:175px;" aria-label="AI Provider">
+            <option value="">Default provider</option>
+            <option value="llamacpp">llama.cpp · local</option>
+            <option value="strata">Strata · local</option>
+            <option value="vertex">Vertex AI · Google Cloud</option>
+            <option value="openrouter">OpenRouter · cloud</option>
+          </select>
+          <select id="modelSelect" class="select" style="width:auto;min-width:205px;max-width:270px;" aria-label="AI Model">
+            <option value="">Default model</option>
+          </select>
+          <button class="btn btn-primary btn-sm" id="btnQuickImport" type="button">
+            <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+            <span>Add Job</span>
+          </button>
+        </div>
+      </header>
+
+      <main class="view-container">
+        <!-- First-run onboarding callout (hidden once onboarded) -->
+        <div class="onboarding-banner" id="onboardingBanner" style="display:none;">
+          <div>
+            <strong>Welcome to Hunt the Job!</strong>
+            <div class="muted">Upload your CV, set your target roles &amp; locations, and pick an AI model to get started in 2 minutes.</div>
+          </div>
+          <button class="btn btn-primary" id="btnStartOnboarding" type="button">Start 2-Minute Setup</button>
+        </div>
+
+        <!-- ═══════════════════ VIEW 1: FIND JOBS (REVIEW INBOX) ═══════════════════ -->
+        <section class="view active" id="view-discover">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">Search new positions</h2>
+                <div class="muted">New roles appear in your review queue below. Save the ones you like or skip the rest.</div>
+              </div>
+              <div class="row">
+                <button class="btn btn-sm" id="btnToggleDismissed" type="button">Skipped Jobs (<span id="dismissedCount">0</span>)</button>
+                <button class="btn btn-primary" id="btnSearchBoards" type="button">Search Jobs</button>
+                <button class="btn btn-danger btn-sm" id="btnStopSearch" type="button" style="display:none;">Cancel</button>
+              </div>
+            </div>
+
+            <div class="grid-4">
+              <div class="field">
+                <label for="searchQuery">Role or keywords</label>
+                <input class="input" id="searchQuery" placeholder="e.g. Software Engineer, Product Designer">
+              </div>
+              <div class="field">
+                <label for="searchLocation">City, country, or remote</label>
+                <input class="input" id="searchLocation" placeholder="e.g. Remote, London, Austin, Berlin">
+              </div>
+              <div class="field">
+                <label for="searchLimit">Max new jobs</label>
+                <input class="input" id="searchLimit" type="number" min="1" max="500" value="20">
+              </div>
+              <div class="field">
+                <label>Job sources</label>
+                <div class="dropdown" id="sourcesDropdown">
+                  <button class="btn dropdown-trigger" id="btnSourcesDropdown" type="button" aria-expanded="false">
+                    <span id="sourcesSummary">Select sources…</span>
+                    <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
+                  </button>
+                  <div class="dropdown-panel" id="sourcesDropdownPanel">
+                    <div class="row" style="justify-content:space-between;margin-bottom:8px;padding-bottom:8px;border-bottom:1px solid var(--border);">
+                      <span class="small" style="font-weight:600;">Choose job sources</span>
+                      <div class="row" style="gap:6px;">
+                        <button class="btn btn-sm" id="btnSrcGlobal" type="button">Global</button>
+                        <button class="btn btn-sm" id="btnSrcAll" type="button">All</button>
+                        <button class="btn btn-sm" id="btnSrcNone" type="button">Clear</button>
+                      </div>
+                    </div>
+                    <div id="sourceCheckboxes"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 1-Click Launcher for major login-walled boards + Browser Clipper -->
+            <div class="major-boards-bar">
+              <span class="muted small">Browse major boards directly:</span>
+              <a class="chip" id="linkLinkedIn" target="_blank" rel="noopener noreferrer">LinkedIn</a>
+              <a class="chip" id="linkIndeed" target="_blank" rel="noopener noreferrer">Indeed</a>
+              <a class="chip" id="linkGlassdoor" target="_blank" rel="noopener noreferrer">Glassdoor</a>
+              <span class="spacer"></span>
+              <span class="muted small">Drag to bookmarks bar:</span>
+              <a class="btn btn-sm btn-primary" id="clipperDragBar" href="#" title="Drag this button onto your browser bookmarks bar, then click it on any LinkedIn, Indeed, Glassdoor, or company career page">
+                <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/></svg>
+                <span>Send to Hunt the Job</span>
+              </a>
+            </div>
+
+            <div id="searchLogWrap" style="display:none;margin-top:12px;">
+              <div class="log-box" id="searchLog"></div>
+            </div>
+          </div>
+
+          <div class="triage-layout">
+            <div>
+              <div class="row" style="margin-bottom:8px;">
+                <input class="input" id="inboxFilter" placeholder="Filter new jobs…">
+              </div>
+              <div class="triage-list" id="inboxList"></div>
+            </div>
+
+            <div id="triageDetail">
+              <div class="card empty-state">
+                <h3>No unreviewed jobs right now</h3>
+                <p>Click <strong>Search Jobs</strong> above to fetch fresh roles, or click <strong>+ Add Job</strong> to paste one.</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Hidden compatibility element -->
+          <table class="pos-table" id="posTableCompat" style="display:none;" aria-hidden="true">
+            <thead><tr><th>Role</th><th>Action</th></tr></thead>
+            <tbody><tr><td><a rel="noopener noreferrer">Open ↗</a></td><td><button type="button">Dislike</button></td></tr></tbody>
+          </table>
+        </section>
+
+        <!-- ═══════════════════ VIEW 2: SAVED JOBS ═══════════════════ -->
+        <section class="view view-pipeline" id="view-pipeline">
+          <div class="pipeline-left">
+            <div class="pipeline-left-head">
+              <input class="input" id="jobSearch" placeholder="Search saved jobs…">
+              <div class="row" id="stageFilters" style="gap:5px;">
+                <button class="chip active" data-stage="">All</button>
+                <button class="chip" data-stage="tailored">Docs Ready</button>
+                <button class="chip" data-stage="applied">Applied</button>
+                <button class="chip" data-stage="interviewing">Interviewing</button>
+                <button class="chip" data-stage="offer">Offer</button>
+                <button class="chip" data-stage="rejected">Rejected</button>
+              </div>
+              <div class="row" style="justify-content:space-between;">
+                <span class="muted small" id="jobListCount">0 jobs</span>
+                <button class="btn btn-danger btn-sm" id="btnBulkDelete" type="button" style="display:none;">Delete selected</button>
+              </div>
+            </div>
+            <div class="pipeline-list" id="jobList"></div>
+          </div>
+
+          <div class="pipeline-right" id="pipelineRight">
+            <!-- Quick Add Job Panel -->
+            <div class="card" id="importPanel" style="display:none;">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Add a Job Posting</h2>
+                  <div class="muted">Paste the job link, the full description text, or both.</div>
+                </div>
+                <button class="btn btn-sm" id="btnCloseImport" type="button">Close</button>
+              </div>
+              <div class="grid-2">
+                <div class="field"><label for="impUrl">Job Link (optional — works for most public career pages)</label><input class="input" id="impUrl" placeholder="https://company.com/careers/role"></div>
+                <div class="field"><label for="impTitle">Job Title (optional — auto-detected)</label><input class="input" id="impTitle" placeholder="e.g. Senior Backend Engineer"></div>
+              </div>
+              <div class="grid-2" style="margin-top:10px;">
+                <div class="field"><label for="impCompany">Company (optional)</label><input class="input" id="impCompany" placeholder="Company name"></div>
+                <div class="field"><label for="impLocation">Location (optional)</label><input class="input" id="impLocation" placeholder="Remote / City"></div>
+              </div>
+              <div class="field" style="margin-top:10px;">
+                <label for="impText">Job Description Text (paste full posting if the site requires login)</label>
+                <textarea class="textarea" id="impText" rows="7" placeholder="Paste the job description here…"></textarea>
+              </div>
+              <div class="row" style="margin-top:14px;">
+                <label class="row small"><input type="checkbox" id="impResume" checked> Tailor Resume</label>
+                <label class="row small"><input type="checkbox" id="impLetter" checked> Write Cover Letter</label>
+                <span class="spacer"></span>
+                <button class="btn btn-primary" id="btnImportRun" type="button">Add &amp; Score Job</button>
+              </div>
+            </div>
+
+            <!-- Job Detail Workspace -->
+            <div id="jobDetail">
+              <div class="card empty-state">
+                <h3>Select a saved job</h3>
+                <p>Choose a role from the list on the left, or click <strong>+ Add Job</strong> to import a new one.</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ═══════════════════ VIEW 3: SAVED FACTS & STYLE ═══════════════════ -->
+        <section class="view" id="view-memory">
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-header">
+                <h2 class="card-title">What You Tend to Like</h2>
+                <span class="pill accent" id="insightsDecisionCount">0 decisions</span>
+              </div>
+              <div id="insightsBody" class="muted">As you save or skip jobs in Find Jobs, your preferences will appear here transparently.</div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <h2 class="card-title">Add a Fact or Writing Style Note</h2>
+              </div>
+              <div class="grid-2">
+                <div class="field">
+                  <label for="memKind">Category</label>
+                  <select class="select" id="memKind">
+                    <option value="fact">True Fact (allowed in cover letters)</option>
+                    <option value="style_sample">Writing Style Sample (tone only, never facts)</option>
+                    <option value="preference">Job Preference</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="memTopic">Short Title</label>
+                  <input class="input" id="memTopic" placeholder="e.g. Notice period, AWS experience">
+                </div>
+              </div>
+              <div class="field" style="margin-top:10px;">
+                <label for="memContent">Details</label>
+                <textarea class="textarea" id="memContent" rows="3" placeholder="Write the verified fact, style example, or preference…"></textarea>
+              </div>
+              <div class="row" style="margin-top:10px;">
+                <label class="row small"><input type="checkbox" id="memPinned"> Pin (always include)</label>
+                <span class="spacer"></span>
+                <button class="btn btn-primary" id="btnAddMemory" type="button">Save Note</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card" style="margin-top:16px;">
+            <div class="card-header">
+              <h2 class="card-title">Saved Facts, Style Samples &amp; Preferences</h2>
+              <div class="row" id="memKindFilters" style="gap:6px;">
+                <button class="chip active" data-kind="">All</button>
+                <button class="chip" data-kind="fact">True Facts</button>
+                <button class="chip" data-kind="style_sample">Style Samples</button>
+                <button class="chip" data-kind="preference">Preferences</button>
+              </div>
+            </div>
+            <div id="memoryList"></div>
+          </div>
+        </section>
+
+        <!-- ═══════════════════ VIEW 4: SETUP & SETTINGS ═══════════════════ -->
+        <section class="view" id="view-settings">
+          <div class="stepper" id="settingsStepper">
+            <button class="step-pill active" data-step="1">1. Your CV &amp; Past Letters</button>
+            <button class="step-pill" data-step="2">2. Target Roles &amp; Locations</button>
+            <button class="step-pill" data-step="3">3. AI Model Connection</button>
+            <button class="step-pill" data-step="4">4. Auto-Apply, Clipper &amp; APIs</button>
+          </div>
+
+          <!-- Step 1: CV & Cover Letter Upload -->
+          <div class="card settings-step" id="step-1">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">Your Master CV</h2>
+                <div class="muted">Every resume and cover letter is fact-checked strictly against this CV so nothing is ever invented.</div>
+              </div>
+              <div class="row">
+                <label class="btn btn-sm" style="cursor:pointer;">
+                  Upload CV (PDF / MD / TXT)
+                  <input type="file" id="fileUploadCv" accept=".pdf,.md,.txt,.markdown" style="display:none;">
+                </label>
+                <label class="btn btn-sm" style="cursor:pointer;">
+                  Upload Past Cover Letter (Style Only)
+                  <input type="file" id="fileUploadLetter" accept=".pdf,.md,.txt,.markdown" style="display:none;">
+                </label>
+              </div>
+            </div>
+            <div id="cvParseSummary" class="muted" style="margin-bottom:10px;"></div>
+            <div class="field">
+              <textarea class="textarea mono" id="cfgCvMarkdown" rows="16" placeholder="# Your Name&#10;&#10;## Contact Information&#10;..."></textarea>
+            </div>
+            <div class="row" style="margin-top:12px;">
+              <span class="muted small" id="letterUploadNote"></span>
+              <span class="spacer"></span>
+              <button class="btn btn-primary" id="btnSaveCv" type="button">Save CV</button>
+              <button class="btn" data-next-step="2" type="button">Next: Target Roles</button>
+            </div>
+          </div>
+
+          <!-- Step 2: Preferences Form -->
+          <div class="card settings-step" id="step-2" style="display:none;">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">Target Roles, Locations &amp; Scoring Preferences</h2>
+                <div class="muted">Used to filter search results and score how well each job fits you.</div>
+              </div>
+            </div>
+            <div class="grid-2">
+              <div class="field">
+                <label for="cfgRoles">Target Job Titles (one per line)</label>
+                <textarea class="textarea" id="cfgRoles" rows="4" placeholder="Senior Software Engineer&#10;Backend Engineer"></textarea>
+              </div>
+              <div class="field">
+                <label for="cfgLocations">Preferred Locations (one per line)</label>
+                <textarea class="textarea" id="cfgLocations" rows="4" placeholder="Remote (Worldwide)&#10;London, UK"></textarea>
+              </div>
+            </div>
+            <div class="grid-3" style="margin-top:12px;">
+              <div class="field">
+                <label for="cfgMinSalary">Minimum Base Salary</label>
+                <input class="input" id="cfgMinSalary" type="number" min="0" placeholder="90000">
+              </div>
+              <div class="field">
+                <label for="cfgCurrency">Currency</label>
+                <input class="input" id="cfgCurrency" placeholder="USD / EUR / GBP">
+              </div>
+              <div class="field">
+                <label for="cfgExpField">Your Profession / Field</label>
+                <input class="input" id="cfgExpField" placeholder="e.g. Software Engineering, Product Design">
+              </div>
+            </div>
+            <div class="grid-2" style="margin-top:12px;">
+              <div class="field">
+                <label for="cfgDealbreakers">Dealbreakers (one per line)</label>
+                <textarea class="textarea" id="cfgDealbreakers" rows="4" placeholder="Requires 5 days/week on-site outside my city"></textarea>
+              </div>
+              <div class="field">
+                <label for="cfgDifferentiators">Key Career Highlights (one per line)</label>
+                <textarea class="textarea" id="cfgDifferentiators" rows="4" placeholder="Concrete achievements backed by your CV"></textarea>
+              </div>
+            </div>
+            <div class="grid-3" style="margin-top:12px;">
+              <div class="field">
+                <label for="cfgPdfSubtitle">Resume PDF Subtitle</label>
+                <input class="input" id="cfgPdfSubtitle" placeholder="e.g. Senior Software Engineer · Cloud">
+              </div>
+              <div class="field">
+                <label for="cfgPdfLocation">Resume PDF Location</label>
+                <input class="input" id="cfgPdfLocation" placeholder="e.g. London, UK (Remote-friendly)">
+              </div>
+              <div class="field">
+                <label for="cfgRegionLabel">Home Region Name</label>
+                <input class="input" id="cfgRegionLabel" placeholder="e.g. UK, Bay Area, Berlin">
+              </div>
+            </div>
+            <div class="grid-2" style="margin-top:12px;">
+              <div class="field">
+                <label for="cfgRemoteRegions">Remote Regions You Can Work From (comma-separated)</label>
+                <input class="input" id="cfgRemoteRegions" placeholder="worldwide, anywhere, global, uk, europe, us">
+              </div>
+              <div class="field">
+                <label for="cfgAvailability">Availability / Notice Period</label>
+                <input class="input" id="cfgAvailability" placeholder="e.g. 2 weeks notice / Immediate">
+              </div>
+            </div>
+            <div class="row" style="margin-top:14px;">
+              <button class="btn" data-next-step="1" type="button">Back</button>
+              <span class="spacer"></span>
+              <button class="btn btn-primary" id="btnSavePrefs" type="button">Save Preferences</button>
+              <button class="btn" data-next-step="3" type="button">Next: AI Model</button>
+            </div>
+          </div>
+
+          <!-- Step 3: LLM Setup -->
+          <div class="card settings-step" id="step-3" style="display:none;">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">AI Model Connection</h2>
+                <div class="muted">Run 100% locally with <code>llama.cpp</code> or <code>Strata</code>, or connect cloud models via Google Cloud Vertex AI or OpenRouter.</div>
+              </div>
+            </div>
+            <div class="grid-2">
+              <div class="field">
+                <label for="cfgLlmProvider">AI Provider</label>
+                <select class="select" id="cfgLlmProvider">
+                  <option value="llamacpp">llama.cpp (local managed server)</option>
+                  <option value="strata">Strata (local managed server)</option>
+                  <option value="vertex">Google Cloud (Vertex AI)</option>
+                  <option value="openrouter">OpenRouter (Cloud OAuth / API)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="cfgLlmModel">Model Name (fetched live, or type a custom model ID)</label>
+                <div class="row" style="flex-wrap:nowrap;gap:6px;">
+                  <select class="select" id="cfgLlmModelSelect" style="flex:1;"></select>
+                  <button class="btn btn-sm" id="btnRefreshModels" type="button" title="Fetch available models for this provider">Refresh</button>
+                </div>
+                <input class="input mono" id="cfgLlmModel" style="margin-top:6px;" placeholder="Custom model ID (optional fallback)">
+                <div id="cfgModelHint" class="muted small" style="margin-top:4px;"></div>
+              </div>
+            </div>
+
+            <!-- Cloud OAuth Panel (OpenRouter PKCE / Google Vertex OAuth & ADC) -->
+            <div id="cloudOauthPanel" style="display:none;margin-top:12px;padding:12px 14px;background:var(--surface-2);border-radius:var(--radius-sm);border:1px solid var(--border);">
+              <div class="row" style="align-items:center;gap:10px;">
+                <div>
+                  <strong id="oauthTitle">Cloud Sign-In</strong>
+                  <div class="muted small" id="oauthStatusText">Not connected</div>
+                </div>
+                <span class="spacer"></span>
+                <button class="btn btn-primary btn-sm" id="btnOauthConnect" type="button">Sign in</button>
+                <button class="btn btn-sm" id="btnOauthDisconnect" type="button" style="display:none;">Disconnect</button>
+              </div>
+              <div id="googleOauthClientFields" class="grid-2" style="display:none;margin-top:10px;">
+                <div class="field">
+                  <label for="cfgGoogleClientId">Google OAuth Desktop Client ID (optional if using gcloud ADC)</label>
+                  <input class="input mono" id="cfgGoogleClientId" placeholder="xxxx.apps.googleusercontent.com">
+                </div>
+                <div class="field">
+                  <label for="cfgGoogleClientSecret">Google OAuth Client Secret (optional)</label>
+                  <input class="input mono" id="cfgGoogleClientSecret" type="password" placeholder="Optional client secret">
+                </div>
+              </div>
+            </div>
+
+            <div class="grid-2" style="margin-top:12px;">
+              <div class="field">
+                <label for="cfgLlmUrl" id="cfgLlmUrlLabel">Server URL</label>
+                <input class="input mono" id="cfgLlmUrl" placeholder="http://127.0.0.1:8080/v1">
+              </div>
+              <div class="field">
+                <label for="cfgLlmKey" id="cfgLlmKeyLabel">API Key (or GCP Project ID for Vertex)</label>
+                <input class="input mono" id="cfgLlmKey" placeholder="Optional API key or project ID">
+              </div>
+            </div>
+            <div id="llmTestResult" class="muted" style="margin-top:12px;"></div>
+            <div class="row" style="margin-top:14px;">
+              <button class="btn" data-next-step="2" type="button">Back</button>
+              <button class="btn" id="btnTestLlm" type="button">Test Connection</button>
+              <span class="spacer"></span>
+              <button class="btn btn-primary" id="btnSaveLlm" type="button">Save AI Settings</button>
+              <button class="btn" data-next-step="4" type="button">Next: Auto-Apply &amp; Clipper</button>
+            </div>
+          </div>
+
+          <!-- Step 4: Browser Clipper, Auto-Apply Profile & Multi-Country API Keys -->
+          <div class="card settings-step" id="step-4" style="display:none;">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">1-Click Browser Clipper (LinkedIn, Indeed, Glassdoor &amp; any career site)</h2>
+                <div class="muted">Drag the button below to your browser bookmarks bar. While viewing any job on any website, click it to send that posting directly to Hunt the Job.</div>
+              </div>
+            </div>
+            <div class="row" style="padding:12px 14px;background:var(--surface-2);border-radius:var(--radius-sm);">
+              <a class="btn btn-primary" id="clipperDragSettings" href="#">
+                <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/></svg>
+                <span>Send to Hunt the Job</span>
+              </a>
+              <button class="btn btn-sm" id="btnCopyClipper" type="button">Copy Bookmarklet Code</button>
+              <button class="btn btn-sm" id="btnRotateClipper" type="button">Regenerate Secret Link</button>
+              <span class="muted small" style="margin-left:auto;">100% local · secured by your private clipper token</span>
+            </div>
+
+            <div style="margin-top:20px;padding-top:18px;border-top:1px solid var(--border);">
+              <h3 class="card-title" style="margin-bottom:4px;">Optional Auto-Apply Profile</h3>
+              <div class="muted" style="margin-bottom:12px;">Used when you choose Guided Auto-Fill or Full Auto-Submit on a saved job. Empty fields fall back automatically to your Master CV.</div>
+              <div class="grid-3">
+                <div class="field"><label for="cfgApplyFirst">First Name</label><input class="input" id="cfgApplyFirst" placeholder="Auto from CV"></div>
+                <div class="field"><label for="cfgApplyLast">Last Name</label><input class="input" id="cfgApplyLast" placeholder="Auto from CV"></div>
+                <div class="field"><label for="cfgApplyEmail">Email</label><input class="input" id="cfgApplyEmail" placeholder="Auto from CV"></div>
+              </div>
+              <div class="grid-3" style="margin-top:10px;">
+                <div class="field"><label for="cfgApplyPhone">Phone</label><input class="input" id="cfgApplyPhone" placeholder="Auto from CV"></div>
+                <div class="field"><label for="cfgApplyLinkedin">LinkedIn URL</label><input class="input" id="cfgApplyLinkedin" placeholder="https://linkedin.com/in/..."></div>
+                <div class="field"><label for="cfgApplyGithub">GitHub / Portfolio URL</label><input class="input" id="cfgApplyGithub" placeholder="https://github.com/..."></div>
+              </div>
+              <div class="grid-2" style="margin-top:10px;">
+                <div class="field"><label for="cfgApplyAuth">Work Authorization</label><input class="input" id="cfgApplyAuth" placeholder="e.g. Authorized to work in US / EU"></div>
+                <div class="field"><label for="cfgApplyPhoto">Profile Photo Path (optional, for portals requiring a photo)</label><input class="input mono" id="cfgApplyPhoto" placeholder="e.g. data/assets/photo.jpg"></div>
+              </div>
+              <div class="grid-2" style="margin-top:10px;">
+                <div class="field">
+                  <label for="cfgApplySponsor">Requires Visa Sponsorship?</label>
+                  <select class="select" id="cfgApplySponsor">
+                    <option value="">Not specified (ask me)</option>
+                    <option value="false">No</option>
+                    <option value="true">Yes</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="cfgApplyMode">Default Apply Mode</label>
+                  <select class="select" id="cfgApplyMode">
+                    <option value="guided">Guided Auto-Fill (recommended)</option>
+                    <option value="dry_run">Preview Form (Dry-Run)</option>
+                    <option value="auto_submit">Full Auto-Submit (always asks per job)</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <div style="margin-top:20px;padding-top:18px;border-top:1px solid var(--border);">
+              <h3 class="card-title" style="margin-bottom:4px;">Optional Multi-Country Job Board API Keys</h3>
+              <div class="muted" style="margin-bottom:12px;">Unlock 60+ countries via free developer API keys (leave blank if you only use the zero-key global sources).</div>
+              <div class="grid-3">
+                <div class="field"><label for="cfgAdzunaId">Adzuna App ID</label><input class="input mono" id="cfgAdzunaId" placeholder="Optional free key"></div>
+                <div class="field"><label for="cfgAdzunaKey">Adzuna App Key</label><input class="input mono" id="cfgAdzunaKey" placeholder="Optional free key"></div>
+                <div class="field"><label for="cfgAdzunaCountries">Adzuna Countries (comma-separated)</label><input class="input mono" id="cfgAdzunaCountries" placeholder="us, gb, ca, de"></div>
+              </div>
+              <div class="field" style="margin-top:10px;">
+                <label for="cfgJoobleKey">Jooble API Key (60+ Countries)</label>
+                <input class="input mono" id="cfgJoobleKey" placeholder="Optional free key from jooble.org/api">
+              </div>
+            </div>
+
+            <div class="row" style="margin-top:16px;">
+              <button class="btn" data-next-step="3" type="button">Back</button>
+              <span class="spacer"></span>
+              <button class="btn btn-primary" id="btnSaveApplyApi" type="button">Save Auto-Apply &amp; API Settings</button>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>window.__HTJ_TOKEN__ = "__TOKEN__";</script>
+  <script src="/assets/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,189 @@
+# Example preferences configuration for hunt-the-job.
+# Copy data.example/ to data/ (or use the Profile & Settings onboarding wizard in the Web UI).
+
+target_roles:
+  - "Senior Software Engineer"
+  - "Backend Engineer"
+  - "Full-Stack Engineer"
+  - "Platform Engineer"
+
+role_preferences:
+  - "Hands-on engineering on products with real customer impact."
+  - "Ownership across backend APIs, data models, and reliable cloud delivery."
+  - "Collaborative, high-trust engineering teams with strong testing culture."
+
+target_locations:
+  - "Austin, TX"
+  - "Remote (US / Worldwide)"
+  - "Hybrid (Austin area)"
+
+compensation:
+  minimum_base_salary: 120000
+  currency: "USD"
+
+dealbreakers:
+  - "Requires 100% on-site outside Austin, TX"
+  - "Unpaid, commission-only, or equity-only compensation"
+  - "Staffing agency ghost-listing with undisclosed end-client"
+  - "Pure mobile (iOS/Android) or embedded firmware with no backend/cloud scope"
+
+scoring_weights:
+  tech_stack_alignment: 0.35
+  seniority_and_scope: 0.20
+  location_and_work_style: 0.25
+  growth_and_ai_relevance: 0.20
+
+priority_signals:
+  max_total_bonus: 15
+  groups:
+    - name: "Python + FastAPI backend"
+      points: 5
+      all:
+        - ["python"]
+        - ["fastapi", "django", "flask"]
+    - name: "PostgreSQL performance & data modeling"
+      points: 4
+      any: ["postgresql", "postgres"]
+    - name: "OpenTelemetry & observability"
+      points: 4
+      any: ["opentelemetry", "observability", "slo"]
+
+discovery:
+  default_sources: ["himalayas", "jobicy", "weworkremotely", "remotive", "remoteok", "ats_boards"]
+  max_age_days: 30
+  request_delay_s: 0.3
+  per_query_limit: 25
+  radius_km: 50
+  queries:
+    - "Senior Software Engineer"
+    - "Backend Engineer"
+    - "Full-Stack Engineer"
+  locations:
+    - "Austin"
+  region_terms:
+    - "austin"
+    - "texas"
+  region_label: "Austin / TX"
+  remote_eligible_regions:
+    - "worldwide"
+    - "anywhere"
+    - "global"
+    - "usa"
+    - "united states"
+    - "us"
+    - "north america"
+  include_remote: true
+  title_must_match_any:
+    - "software engineer"
+    - "backend"
+    - "full-stack"
+    - "fullstack"
+    - "platform"
+    - "python"
+    - "typescript"
+  title_exclude:
+    - "ios"
+    - "android"
+    - "recruiter"
+    - "sales"
+    - "marketing"
+    - "word:intern"
+    - "word:internship"
+  tag_keywords:
+    - "python"
+    - "backend"
+    - "typescript"
+    - "postgresql"
+  ats_boards:
+    - {provider: greenhouse, slug: stripe, name: "Stripe"}
+    - {provider: greenhouse, slug: cloudflare, name: "Cloudflare"}
+    - {provider: greenhouse, slug: gitlab, name: "GitLab"}
+  career_pages: []
+
+pdf:
+  subtitle: "Senior Software Engineer · Backend · Cloud"
+  location: "Austin, TX (Remote-friendly)"
+
+evaluation:
+  experience_field: "Software Engineering"
+  role_keywords:
+    - "software"
+    - "backend"
+    - "full-stack"
+    - "platform"
+    - "engineer"
+  differentiators:
+    - "Reduced p95 checkout API latency by 42% through PostgreSQL query optimization (Northstar Commerce)"
+    - "Built zero-downtime CI/CD delivery and OpenTelemetry observability pipelines (Northstar Commerce)"
+
+tailoring:
+  threshold_score: 75
+  max_resume_pages: 2
+  include_cover_letter: true
+  output_language: "auto"
+  profile_line: "Full-Stack & Cloud Software Engineer based in Austin, TX"
+  availability: "2 weeks notice"
+  letter_style:
+    - "Use a direct, warm, confident first-person voice with natural professional language."
+    - "Open with a concrete connection between the role and relevant experience, not a generic introduction."
+    - "Use a small number of specific hands-on examples rather than repeating lists of skills."
+    - "Acknowledge an important gap honestly and relate it to adjacent evidence without exaggeration."
+    - "End with a simple invitation to discuss the work."
+  must_keep:
+    - name: "PostgreSQL latency optimization"
+      bullet_all: ["postgresql", "42%"]
+      text_all: ["postgresql", "42%"]
+
+llm:
+  providers:
+    evaluation: "llamacpp"
+    analysis: "llamacpp"
+    tailoring: "llamacpp"
+    outreach: "llamacpp"
+  llamacpp:
+    base_url: "http://127.0.0.1:8080/v1"
+    api_key: "llama"
+    auto_start: true
+    startup_timeout_s: 120
+    model: ""
+  strata:
+    base_url: "http://127.0.0.1:8080/v1"
+    api_key: "strata"
+    auto_start: true
+    startup_timeout_s: 180
+    model: ""
+  vertex:
+    project_id: ""
+    location: "global"
+    model: ""
+  openrouter:
+    base_url: "https://openrouter.ai/api/v1"
+    api_key: ""
+    model: ""
+  embeddings:
+    enabled: false
+    base_url: ""
+    api_key: ""
+    model: ""
+  reasoning_effort: "none"
+  idle_shutdown_s: 300
+  num_predict: 3072
+  think_budget: 2048
+  temperature: 0.2
+  timeout_s: 900
+
+hunt:
+  workers: 1
+  auto_approve: false
+  prefilter:
+    enabled: true
+    min_keyword_hits: 2
+    relevance_keywords:
+      - "python"
+      - "typescript"
+      - "postgresql"
+      - "docker"
+      - "kubernetes"
+      - "aws"
+      - "api"
+      - "ci/cd"

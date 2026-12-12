@@ -1,0 +1,24 @@
+Title: Senior Site Reliability Engineer
+Company: Northwind Observability Ltd
+Location: Remote — Europe
+Work style: Remote
+Contract: permanent
+Salary information: not stated
+Published: 2026-11-10
+Source URL: https://example.org/jobs/2
+
+Northwind builds a SaaS platform that helps retailers monitor their payment flows in real time.
+
+What you will do:
+- Own the reliability of our payment-monitoring platform and define service level objectives together with product teams.
+- Automate the provisioning of our Kubernetes clusters with Terraform and Helm.
+- Run blameless post-mortems and build the on-call rotation for a team that is growing from three to eight engineers.
+- Introduce an AI-assisted triage workflow for alerts.
+
+What you bring:
+- 6+ years of experience in infrastructure or site reliability roles.
+- Strong Go or Rust skills.
+- Experience with Prometheus, Grafana and OpenTelemetry.
+- Nice to have: experience with Cassandra.
+
+Contact: Dana Whitfield, Head of Engineering.

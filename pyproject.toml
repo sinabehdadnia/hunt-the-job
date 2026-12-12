@@ -1,0 +1,47 @@
+[project]
+name = "hunt-the-job"
+version = "1.0.0"
+description = "Local-first agentic job-hunting pipeline with grounded resume & cover letter tailoring"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "beautifulsoup4>=4.12.0",
+    "google-auth>=2.0",
+    "markdown>=3.6.0",
+    "playwright>=1.44.0",
+    "pydantic>=2.7.0",
+    "pyyaml>=6.0.1",
+    "requests>=2.0",
+    "rich>=13.7.0",
+]
+
+[dependency-groups]
+dev = ["pytest>=8.0", "ruff>=0.6"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.ruff]
+# Lint-only: the code uses a compact, hand-aligned style that `ruff format` would rewrite wholesale.
+line-length = 120
+target-version = "py311"
+extend-exclude = ["output", "CV", "data", "examples"]
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "W", "I", "UP", "B", "SIM"]
+ignore = [
+    "E501",    # long lines are tolerated (prompts, regexes, aligned tables)
+    "SIM102",  # main.py keeps one `if flag:` block per CLI command
+    "SIM905",  # "a b c".split() word lists are kept for readability
+]
+
+[tool.ruff.lint.isort]
+known-first-party = ["src", "tests", "main"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src"]

@@ -1,0 +1,27 @@
+Title: Platform DevOps Engineer (w/m/d)
+Company: Beispiel Energie SE
+Location: Berlin, DE
+Work style: Not stated
+Contract: permanent
+Salary information: not stated
+Published: 2026-11-17
+Source URL: https://example.org/jobs/1
+
+Als globales Energieunternehmen handeln wir mit Energie und beliefern Geschäftskunden. Wir suchen Menschen, die mit uns einfache Lösungen für komplexe Energiefragen entwickeln.
+
+Als Azure-DevOps-Engineer mit Supportfunktion für die Confluent Platform übernimmst du eine wichtige Rolle bei der Entwicklung geschäftskritischer Schnittstellen für die Echtzeitverarbeitung. Dazu gehören folgende Aufgaben:
+* Verantwortung für die Verwaltung der Confluent-Kafka-Plattform in Verbindung mit Azure-Ressourcen und GitHub-Repositories, um die Integrationen und Schnittstellen der Digitalabteilung zu betreiben.
+* Sicherstellung der Verfügbarkeit, Performance und Skalierbarkeit der Plattform. Schwerpunkte sind Automatisierung, ein konsequenter KI-zentrierter Ansatz (AI First), Observability und die proaktive Problemlösung.
+* Unterstützung der Anwendungsteams beim Onboarding neuer Anwendungen auf der Confluent Platform.
+* Für die Infrastrukturkonfiguration wird Terraform eingesetzt.
+* Einrichtung von Release-Pipelines für die Bereitstellung in verschiedenen Umgebungen.
+
+Dein Profil:
+* Mindestens 5 Jahre Berufserfahrung in einer vergleichbaren technischen Position.
+* Praktische Erfahrung mit Docker und Kubernetes in Cloud-Umgebungen.
+* Erfahrung in der Administration von GitHub und Azure DevOps sowie in der Umsetzung von CI/CD-Modellen.
+* Fundierte Kenntnisse in der Java-Entwicklung.
+* Praktische Kenntnisse mit Terraform und Confluent Kafka.
+* Von Vorteil: Vertrautheit mit Integrationstechnologien wie Apache Kafka, Camel und Flink.
+
+karriere@beispiel-energie.example
