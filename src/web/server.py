@@ -177,16 +177,24 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/config":
             cv_text = config.RESUME_PATH.read_text(encoding="utf-8") if config.RESUME_PATH.exists() else ""
             cv_summary = onboarding.structure_cv_markdown(cv_text)["summary"] if cv_text.strip() else None
+            photo = self._find_profile_photo()
             return self._json(200, {
                 "onboarded": config.is_onboarded(),
                 "preferences": config.load_preferences(),
                 "cv_markdown": cv_text,
                 "cv_summary": cv_summary,
+                "has_photo": photo is not None,
                 "sources": list(discovery.SOURCES),
                 "source_meta": discovery.SOURCE_META,
                 "providers": list(llm.PROVIDERS),
                 "oauth": llm.oauth_status(),
             })
+        if path == "/api/config/photo":
+            photo = self._find_profile_photo()
+            if not photo:
+                return self._json(404, {"error": "no photo uploaded"})
+            ctype = {".png": "image/png", ".webp": "image/webp"}.get(photo.suffix.lower(), "image/jpeg")
+            return self._send(200, photo.read_bytes(), ctype)
         if path == "/api/oauth/status":
             return self._json(200, llm.oauth_status())
         if path == "/api/clipper":
@@ -378,6 +386,7 @@ class Handler(BaseHTTPRequestHandler):
         is_cfg_cv = path == "/api/config/cv"
         is_cfg_format_cv = path == "/api/config/format-cv"
         is_cfg_upload_cv = path == "/api/config/upload-cv"
+        is_cfg_upload_photo = path == "/api/config/upload-photo"
         is_cfg_upload_letter = path == "/api/config/upload-letter"
         is_cfg_test_llm = path == "/api/config/test-llm"
 
@@ -385,12 +394,12 @@ class Handler(BaseHTTPRequestHandler):
             path == "/api/runs", application, job_update, job_status, job_stage_details, job_note, job_outreach,
             job_apply, job_doc, inbox_approve, inbox_dismiss, inbox_restore,
             is_memory_create, memory_update, is_search, is_bulk_delete,
-            is_cfg_prefs, is_cfg_cv, is_cfg_format_cv, is_cfg_upload_cv, is_cfg_upload_letter, is_cfg_test_llm,
+            is_cfg_prefs, is_cfg_cv, is_cfg_format_cv, is_cfg_upload_cv, is_cfg_upload_photo, is_cfg_upload_letter, is_cfg_test_llm,
         ])
         if not known_route:
             return self._json(404, {"error": "not found"})
 
-        max_bytes = MAX_UPLOAD_BODY if (is_cfg_upload_cv or is_cfg_upload_letter) else MAX_BODY
+        max_bytes = MAX_UPLOAD_BODY if (is_cfg_upload_cv or is_cfg_upload_photo or is_cfg_upload_letter) else MAX_BODY
         data, err = self._read_json_body(max_bytes=max_bytes)
         if err:
             return self._json(*err)
@@ -478,10 +487,22 @@ class Handler(BaseHTTPRequestHandler):
                 )
                 return self._json(200, item)
             if is_cfg_prefs:
+                norm_provider = str(data.pop("_provider", "") or "").strip() or None
+                norm_model = str(data.pop("_model", "") or "").strip() or None
+                auto_norm = bool(data.pop("_normalize", True))
+                used_llm = False
+                if auto_norm:
+                    data, used_llm = onboarding.normalize_preferences_with_llm(
+                        data, provider=norm_provider, model=norm_model
+                    )
                 saved = config.save_preferences(data)
                 llm.reset_cache()
                 self.server.invalidate_health()
-                return self._json(200, {"preferences": saved, "onboarded": config.is_onboarded()})
+                return self._json(200, {
+                    "preferences": saved,
+                    "onboarded": config.is_onboarded(),
+                    "normalized_with_llm": used_llm,
+                })
             if is_cfg_cv:
                 md = str(data.get("markdown") or "").strip()
                 if len(md) < 40:
@@ -510,7 +531,7 @@ class Handler(BaseHTTPRequestHandler):
                     raise ValueError("Paste your CV text first (at least a few lines).")
                 provider = str(data.get("provider") or "").strip() or None
                 model = str(data.get("model") or "").strip() or None
-                res = onboarding.structure_cv_with_llm(raw_txt, provider=provider, model=model)
+                res = onboarding.structure_cv_with_llm(raw_txt, provider=provider, model=model, force=True)
                 return self._json(200, res)
             if is_cfg_upload_cv:
                 fname = str(data.get("filename") or "cv.txt")
@@ -526,6 +547,8 @@ class Handler(BaseHTTPRequestHandler):
                     else onboarding.structure_cv_markdown(extracted)
                 )
                 return self._json(200, res)
+            if is_cfg_upload_photo:
+                return self._handle_photo_upload(data)
             if is_cfg_upload_letter:
                 fname = str(data.get("filename") or "cover_letter.txt")
                 raw_b64 = str(data.get("content_base64") or "")
@@ -688,10 +711,60 @@ class Handler(BaseHTTPRequestHandler):
             message += f" ({len(deleted)} earlier job(s) were deleted)"
         return self._json(status, {"error": message, "deleted": deleted})
 
+    def _find_profile_photo(self) -> Path | None:
+        assets = config.DATA_DIR / "assets"
+        for ext in (".jpg", ".jpeg", ".png", ".webp"):
+            p = assets / f"profile_photo{ext}"
+            if p.is_file():
+                return p
+        legacy = assets / "cv_img-001.jpg"
+        return legacy if legacy.is_file() else None
+
+    def _handle_photo_upload(self, data: dict):
+        raw_b64 = str(data.get("content_base64") or "")
+        if not raw_b64:
+            raise ValueError("No image data received.")
+        raw_bytes = base64.b64decode(raw_b64)
+        if len(raw_bytes) > 5 * 1024 * 1024:
+            raise ValueError("Profile photo exceeds the 5 MB limit.")
+        if raw_bytes[:3] == b"\xff\xd8\xff":
+            ext = ".jpg"
+        elif raw_bytes[:8] == b"\x89PNG\r\n\x1a\n":
+            ext = ".png"
+        elif raw_bytes[:4] == b"RIFF" and raw_bytes[8:12] == b"WEBP":
+            ext = ".webp"
+        else:
+            raise ValueError("Unsupported image format. Upload a JPG, PNG, or WebP photo.")
+        assets = config.DATA_DIR / "assets"
+        assets.mkdir(parents=True, exist_ok=True)
+        for old_ext in (".jpg", ".jpeg", ".png", ".webp"):
+            old = assets / f"profile_photo{old_ext}"
+            if old.exists():
+                old.unlink()
+        dest = assets / f"profile_photo{ext}"
+        dest.write_bytes(raw_bytes)
+        prefs = config.load_preferences()
+        rel_path = f"data/assets/profile_photo{ext}"
+        prefs.setdefault("pdf", {})["photo_path"] = rel_path
+        prefs.setdefault("apply", {})["photo_path"] = rel_path
+        config.save_preferences(prefs)
+        return self._json(200, {"saved": True, "photo_path": rel_path, "has_photo": True})
+
     def do_DELETE(self):
         url = urlparse(self.path)
         if not self._guard(parse_qs(url.query)):
             return
+        if url.path == "/api/config/photo":
+            photo = self._find_profile_photo()
+            if photo and photo.is_file():
+                photo.unlink()
+            prefs = config.load_preferences()
+            if isinstance(prefs.get("pdf"), dict):
+                prefs["pdf"].pop("photo_path", None)
+            if isinstance(prefs.get("apply"), dict):
+                prefs["apply"].pop("photo_path", None)
+            config.save_preferences(prefs)
+            return self._json(200, {"deleted": True, "has_photo": False})
         mem_match = re.fullmatch(r"/api/memory/(\d+)", url.path)
         if mem_match:
             ok = memory.delete_memory(int(mem_match.group(1)))

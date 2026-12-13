@@ -182,3 +182,20 @@ def test_prefilter_flags_onsite_outside_region_and_irrelevant_roles():
     assert not dealbreaker and "Not a target role" in reason
     assert ev.prefilter_job("Accountant", "Austin", "Python Kubernetes PostgreSQL automation", PREFS) is None
     assert ev.prefilter_job("Platform Engineer", "Austin", "x", PREFS) is None
+
+
+def test_job_evaluation_coerces_string_pros_cons_and_red_flags():
+    parsed = ev.JobEvaluation(
+        fit_score="78.4",
+        grade="B",
+        recommendation="HIGH_MATCH",
+        dealbreaker_detected="false",
+        pros="- Strong Python APIs\n- Kubernetes production ops",
+        cons="Missing Rust experience.",
+        red_flags=None,
+        summary="Solid match.",
+    )
+    assert parsed.fit_score == 78 and parsed.dealbreaker_detected is False
+    assert parsed.pros == ["Strong Python APIs", "Kubernetes production ops"]
+    assert parsed.cons == ["Missing Rust experience."]
+    assert parsed.red_flags == []

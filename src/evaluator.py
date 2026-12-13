@@ -308,7 +308,41 @@ class JobEvaluation(BaseModel):
     red_flags: list[str] = []
     pros: list[str] = []
     cons: list[str] = []
-    summary: str
+    summary: str = ""
+
+    @field_validator("fit_score", mode="before")
+    @classmethod
+    def coerce_score(cls, v):
+        try:
+            return max(0, min(100, int(round(float(v)))))
+        except (TypeError, ValueError):
+            return 0
+
+    @field_validator("dealbreaker_detected", mode="before")
+    @classmethod
+    def coerce_bool(cls, v):
+        if isinstance(v, bool):
+            return v
+        if isinstance(v, str):
+            return v.strip().lower() in ("true", "yes", "1")
+        return bool(v)
+
+    @field_validator("red_flags", "pros", "cons", mode="before")
+    @classmethod
+    def coerce_str_list(cls, v):
+        if v is None:
+            return []
+        if isinstance(v, str):
+            items = [re.sub(r"^[-*•▪]\s*", "", ln).strip() for ln in v.splitlines() if ln.strip()]
+            return items or ([v.strip()] if v.strip() else [])
+        if isinstance(v, list):
+            return [str(x).strip() for x in v if x is not None and str(x).strip()]
+        return [str(v).strip()] if str(v).strip() else []
+
+    @field_validator("summary", mode="before")
+    @classmethod
+    def coerce_summary(cls, v):
+        return "" if v is None else str(v)
 
     @field_validator("grade")
     @classmethod

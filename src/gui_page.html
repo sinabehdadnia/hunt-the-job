@@ -331,6 +331,19 @@
               </div>
             </div>
             <div id="cvParseSummary" class="muted" style="margin-bottom:10px;"></div>
+            <div class="row" style="margin-bottom:12px;padding:10px 12px;background:var(--surface-2);border-radius:var(--radius-sm);align-items:center;gap:12px;">
+              <img id="cvPhotoPreview" alt="CV profile photo" style="display:none;width:64px;height:76px;border-radius:10px;object-fit:cover;object-position:center 20%;border:1px solid var(--border);flex-shrink:0;">
+              <div>
+                <div style="font-weight:600;font-size:13px;">CV Profile Photo (Optional)</div>
+                <div class="muted small" id="cvPhotoStatus">No photo uploaded — resume PDF renders without a photo.</div>
+              </div>
+              <span class="spacer"></span>
+              <label class="btn btn-sm" style="cursor:pointer;">
+                Upload Photo (JPG / PNG / WebP)
+                <input type="file" id="fileUploadPhoto" accept="image/jpeg,image/png,image/webp" style="display:none;">
+              </label>
+              <button class="btn btn-sm btn-danger" id="btnRemovePhoto" type="button" style="display:none;">Remove</button>
+            </div>
             <div class="field">
               <textarea class="textarea mono" id="cfgCvMarkdown" rows="16" placeholder="# Your Name&#10;&#10;## Contact Information&#10;..."></textarea>
             </div>

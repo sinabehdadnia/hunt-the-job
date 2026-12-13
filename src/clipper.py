@@ -47,7 +47,10 @@ def build_bookmarklet(origin: str, clip_token: str) -> str:
         "}}}"
         "}catch(e){}"
         "if(!title){title=q('h1')||q('.job-details-jobs-unified-top-card__job-title')||txt(document.title.split('|')[0].split(' - ')[0]);}"
-        "if(!company){company=q('.job-details-jobs-unified-top-card__company-name')||q('[data-company-name]')||q('[data-at=\"metadata-company-name\"]')||q('.employerName')||location.hostname.replace(/^www\\./,'');}"
+        "if(!company){"
+        "var og=document.querySelector('meta[property=\"og:site_name\"],meta[name=\"application-name\"]');"
+        "company=q('.job-details-jobs-unified-top-card__company-name')||q('[data-company-name]')||q('[data-at=\"metadata-company-name\"]')||q('[itemprop=\"hiringOrganization\"]')||q('.employerName')||(og&&txt(og.getAttribute('content')))||'';"
+        "}"
         "if(!loc){loc=q('.job-details-jobs-unified-top-card__primary-description-container')||q('[data-at=\"metadata-location\"]')||q('[data-testid=\"inlineHeader-companyLocation\"]')||'';}"
         "var selText=(window.getSelection&&window.getSelection().toString()||'').trim();"
         "if(selText.length>80){desc=selText;}"
@@ -145,6 +148,63 @@ def _host_source(url: str) -> str:
         return "clipper"
 
 
+_DNS_HOST_RE = re.compile(r"^(?:https?://)?(?:[a-z0-9-]+\.)+[a-z]{2,}(?:/.*)?$", re.I)
+_NOISE_SUBDOMAINS = {"www", "jobs", "job", "careers", "career", "karriere", "apply", "boards", "work", "join", "talent", "recruiting", "hire", "hiring", "app", "my", "portal", "de", "en", "us", "eu", "uk"}
+_GENERIC_ATS_HOSTS = {"greenhouse", "lever", "ashbyhq", "myworkdayjobs", "workday", "personio", "recruitee", "smartrecruiters", "linkedin", "indeed", "glassdoor", "bamboohr", "teamtailor", "icims", "taleo", "successfactors", "stepstone", "xing"}
+
+
+def _company_from_hostname(host_or_url: str) -> str:
+    """Turn a company career host like `careers.ey.com` into a readable brand (`EY`), ignoring ATS hosts."""
+    raw = (host_or_url or "").strip().lower()
+    if "://" in raw:
+        raw = urlparse(raw).hostname or ""
+    raw = raw.split("/")[0].split(":")[0]
+    parts = [p for p in raw.split(".") if p]
+    if len(parts) < 2:
+        return ""
+    # Drop country/generic TLD suffixes (e.g. .com, .de, .co.uk)
+    core = parts[:-2] if len(parts) >= 3 and parts[-2] in ("co", "com", "org", "net", "ac", "gov") else parts[:-1]
+    meaningful = [p for p in core if p not in _NOISE_SUBDOMAINS]
+    if not meaningful:
+        return ""
+    brand = meaningful[-1]
+    if brand in _GENERIC_ATS_HOSTS:
+        return ""
+    if len(brand) <= 3 and brand.isalpha():
+        return brand.upper()
+    return brand.replace("-", " ").title()
+
+
+def _resolve_clipped_company(raw_company: str, clean_text: str, clean_url: str | None) -> str:
+    """Resolve the real hiring company from clipped fields, avoiding raw DNS hostnames like `careers.ey.com`."""
+    cand = (raw_company or "").strip()
+    is_dns = bool(cand and _DNS_HOST_RE.fullmatch(cand))
+    if cand and not is_dns and cand.lower() not in _GENERIC_ATS_HOSTS and cand.lower() not in _NOISE_SUBDOMAINS:
+        return cand
+
+    # 1. Try verbatim heuristic extraction from the clipped job description
+    meta = paste.heuristic_metadata(clean_text)
+    if meta.get("company"):
+        return meta["company"]
+
+    # 2. If a cloud LLM or already-running local server is ready, ask it for verbatim company name
+    try:
+        from src import llm
+
+        llm_cfg = llm.core.load_prefs().get("llm") or {}
+        prov = llm.configured_provider("evaluation", llm_cfg)
+        if prov in llm.CLOUD_PROVIDERS or llm.check_local(("evaluation",)):
+            extracted = paste.extract_metadata(clean_text, chat_json=llm.chat_json)
+            if extracted.get("company"):
+                return extracted["company"]
+    except Exception:
+        pass
+
+    # 3. Clean fallback from the hostname (e.g. careers.ey.com -> EY)
+    brand = _company_from_hostname(cand if is_dns else (clean_url or ""))
+    return brand or "Unknown Company"
+
+
 def ingest_clipped_job(
     *,
     title: str = "",
@@ -164,10 +224,9 @@ def ingest_clipped_job(
     if len(clean_text) < 40:
         raise ValueError("Clipped page contained too little job description text. Try highlighting the description before clicking the bookmarklet.")
 
-    # Reuse paste's heuristic extraction for any missing title/company/location
     meta = paste.heuristic_metadata(clean_text)
     final_title = clean_title or meta.get("title") or "Clipped Role"
-    final_company = clean_company or meta.get("company") or "Unknown Company"
+    final_company = _resolve_clipped_company(clean_company, clean_text, clean_url)
     final_loc = clean_loc or meta.get("location") or None
     source = _host_source(clean_url or "")
 

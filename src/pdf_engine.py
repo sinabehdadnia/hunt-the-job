@@ -35,12 +35,36 @@ def _identity() -> dict:
             "subtitle": pdf_cfg.get("subtitle", ""), "location": pdf_cfg.get("location", "")}
 
 
+def _resolve_photo_path() -> Path | None:
+    """Find the candidate's uploaded CV photo (preferences path -> data/assets/profile_photo.* -> legacy path)."""
+    candidates: list[Path] = []
+    with contextlib.suppress(Exception):
+        prefs = yaml.safe_load(PREFS_PATH.read_text(encoding="utf-8")) or {}
+        for section in ("pdf", "apply"):
+            p = str((prefs.get(section) or {}).get("photo_path") or "").strip()
+            if p:
+                path = Path(p).expanduser()
+                if not path.is_absolute():
+                    path = DATA_DIR.parent / path
+                candidates.append(path)
+    assets_dir = DATA_DIR / "assets"
+    for ext in (".jpg", ".jpeg", ".png", ".webp"):
+        candidates.append(assets_dir / f"profile_photo{ext}")
+    candidates.append(PHOTO_PATH)
+    for c in candidates:
+        if c.is_file():
+            return c
+    return None
+
+
 def _get_photo_b64() -> str | None:
     """Embed profile photo as base64 data URI so PDF is self-contained."""
-    if PHOTO_PATH.exists():
-        data = PHOTO_PATH.read_bytes()
-        return f"data:image/jpeg;base64,{base64.b64encode(data).decode()}"
-    return None
+    path = _resolve_photo_path()
+    if not path:
+        return None
+    mime = {".png": "image/png", ".webp": "image/webp"}.get(path.suffix.lower(), "image/jpeg")
+    data = path.read_bytes()
+    return f"data:{mime};base64,{base64.b64encode(data).decode()}"
 
 
 # JetBrains Mono (installed system-wide as a Nerd Font); Chromium embeds the glyphs it uses into the PDF.
@@ -123,11 +147,11 @@ body {
     flex-shrink: 0;
 }
 .photo-container img {
-    width: 85pt;
-    height: 85pt;
-    border-radius: 50%;
+    width: 96pt;
+    height: 112pt;
+    border-radius: 10pt;
     object-fit: cover;
-    object-position: center top;
+    object-position: center 20%;
     display: block;
 }
 

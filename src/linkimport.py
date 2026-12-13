@@ -135,6 +135,99 @@ def _first_text(soup: BeautifulSoup, selectors: list[str], min_chars: int = 0) -
     return ""
 
 
+_GENERIC_SITE_NAMES = re.compile(
+    r"^(?:greenhouse|lever|ashby|workday|personio|recruitee|smartrecruiters|linkedin|indeed|glassdoor|"
+    r"careers?|jobs?|karriere|stellenangebote|join|bamboohr|teamtailor|icims|taleo|successfactors)$",
+    re.I,
+)
+_CAREER_SUFFIX_RE = re.compile(
+    r"\s*(?:[-–—|·:]\s*)?\b(?:careers?|jobs?|karriere|stellenangebote|hiring|recruiting|job\s*board)\b.*$",
+    re.I,
+)
+_DNS_COMPANY_RE = re.compile(r"^(?:https?://)?(?:www\.|jobs\.|careers\.|karriere\.)?[a-z0-9-]+\.[a-z]{2,}(?:/.*)?$", re.I)
+
+
+def _clean_company_candidate(raw: str, title: str = "") -> str:
+    val = re.sub(r"\s+", " ", (raw or "")).strip(" |-–—·:,")
+    if not val or len(val) > 120:
+        return ""
+    val = _CAREER_SUFFIX_RE.sub("", val).strip(" |-–—·:,")
+    if not val or _GENERIC_SITE_NAMES.fullmatch(val) or _DNS_COMPANY_RE.fullmatch(val):
+        return ""
+    if title and val.lower() == title.strip().lower():
+        return ""
+    return val
+
+
+def _extract_company_from_soup(soup: BeautifulSoup, title: str = "") -> str:
+    """Extract the real hiring company name from markup, JSON-LD Organization, OG/meta tags, or `<title>`."""
+    direct = _first_text(
+        soup,
+        [
+            "a.topcard__org-name-link",
+            "[itemprop='hiringOrganization'] [itemprop='name']",
+            "[itemprop='hiringOrganization']",
+            ".topcard__flavor:not(.topcard__flavor--bullet)",
+            "[data-at='header-company-name']",
+            "[data-testid='company-name']",
+            ".company-name",
+            "[class*='companyName']",
+        ],
+    )
+    cleaned = _clean_company_candidate(direct, title)
+    if cleaned:
+        return cleaned
+
+    # Check JSON-LD Organization / WebSite blocks
+    import json
+
+    for script in soup.find_all("script", attrs={"type": re.compile(r"ld\+json", re.I)}):
+        try:
+            payload = json.loads(script.string or "")
+        except Exception:
+            continue
+        nodes = payload if isinstance(payload, list) else (payload.get("@graph") if isinstance(payload, dict) and isinstance(payload.get("@graph"), list) else [payload])
+        for node in nodes:
+            if not isinstance(node, dict):
+                continue
+            ntype = str(node.get("@type") or "").lower()
+            if ntype in ("organization", "corporation", "website") and isinstance(node.get("name"), str):
+                cleaned = _clean_company_candidate(node["name"], title)
+                if cleaned:
+                    return cleaned
+
+    # OpenGraph / meta site name
+    for attrs in ({"property": "og:site_name"}, {"name": "application-name"}, {"name": "author"}):
+        tag = soup.find("meta", attrs=attrs)
+        if tag and tag.get("content"):
+            cleaned = _clean_company_candidate(str(tag["content"]), title)
+            if cleaned:
+                return cleaned
+
+    # Page <title> patterns: "Role - Company", "Role | Company", "Role at/bei Company"
+    if soup.title and soup.title.string:
+        pt = re.sub(r"\s+", " ", soup.title.string).strip()
+        m_at = re.search(r"\b(?:at|bei|@)\s+([^|–—-]{2,80})", pt, re.I)
+        if m_at:
+            cleaned = _clean_company_candidate(m_at.group(1), title)
+            if cleaned:
+                return cleaned
+        parts = [p.strip() for p in re.split(r"\s*[|–—]\s*|\s+-\s+", pt) if p.strip()]
+        for part in reversed(parts):
+            cleaned = _clean_company_candidate(part, title)
+            if cleaned and (not title or title.lower() not in cleaned.lower()):
+                return cleaned
+
+    # Header/nav logo alt text
+    for img in soup.select("header img[alt], nav img[alt]")[:4]:
+        alt = re.sub(r"\b(?:logo|icon|brand)\b", "", str(img.get("alt") or ""), flags=re.I).strip()
+        cleaned = _clean_company_candidate(alt, title)
+        if cleaned:
+            return cleaned
+
+    return ""
+
+
 def posting_from_markup(html: str, url: str, source: str) -> Posting | None:
     """Fallback when the page has no JobPosting JSON-LD: LinkedIn-style top card, schema.org items and generic
     description containers."""
@@ -151,9 +244,7 @@ def posting_from_markup(html: str, url: str, source: str) -> Posting | None:
     if not body:
         return None
     title = _first_text(soup, ["h1.top-card-layout__title", "[itemprop='title']", "h1"]) or ""
-    company = _first_text(soup, ["a.topcard__org-name-link", "[itemprop='hiringOrganization'] [itemprop='name']",
-                                 "[itemprop='hiringOrganization']", ".topcard__flavor:not(.topcard__flavor--bullet)",
-                                 "[data-at='header-company-name']"]) or ""
+    company = _extract_company_from_soup(soup, title)
     location = _first_text(soup, [".topcard__flavor--bullet", "[itemprop='jobLocation'] [itemprop='addressLocality']"]) or ""
     return Posting(title=title, company=company, url=url, source=source, location=location, body=body)
 
@@ -166,6 +257,11 @@ def extract_posting(html: str, url: str, source: str) -> Posting:
             raise LinkUnavailable("this posting has expired (validThrough is in the past)")
         if len(posting.body) >= MIN_DESCRIPTION_CHARS:
             posting.url = url
+            if not posting.company or _DNS_COMPANY_RE.fullmatch(posting.company) or _GENERIC_SITE_NAMES.fullmatch(posting.company):
+                soup = BeautifulSoup(html, "html.parser")
+                better = _extract_company_from_soup(soup, posting.title)
+                if better:
+                    posting.company = better
             return posting
     posting = posting_from_markup(html, url, source)
     if posting is None:
@@ -271,8 +367,11 @@ def import_job_link(url: str, title: str | None = None, company: str | None = No
         raise LinkUnavailable(f"no job title found on the page; pass --title. {_paste_hint(url)}")
     if title_has_url(posting.title):
         raise LinkUnavailable(f"the page returned a URL instead of a job title; pass --title. {_paste_hint(url)}")
-    if not posting.company:
-        posting.company = "Unknown Company"
+    if not posting.company or _DNS_COMPANY_RE.fullmatch(posting.company) or _GENERIC_SITE_NAMES.fullmatch(posting.company):
+        from src import paste as paste_mod
+
+        guessed = paste_mod.heuristic_metadata(posting.body).get("company")
+        posting.company = guessed or "Unknown Company"
     posting.url = canon
     dup = posting.company != "Unknown Company" and KnownJobs().find(
         canon, posting.company, posting.title, posting.location) is not None

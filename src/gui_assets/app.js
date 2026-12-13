@@ -1776,6 +1776,7 @@
       updateMajorBoardLinks();
 
       $("cfgCvMarkdown").value = cfg.cv_markdown || "";
+      updatePhotoPreview(Boolean(cfg.has_photo));
       if (cfg.cv_summary) {
         const sm = cfg.cv_summary;
         $("cvParseSummary").textContent = `Parsed CV: ${sm.name || "Unnamed"} · ${sm.experiences} roles (${sm.bullets} bullets) · ${sm.skill_groups} skill groups`;
@@ -1887,6 +1888,24 @@
       $("cfgLlmKey").value = block.api_key || (prov === "strata" ? "strata" : "llama");
     }
     renderCloudOauthPanel(prov);
+  }
+
+  function updatePhotoPreview(hasPhoto) {
+    const img = $("cvPhotoPreview");
+    const status = $("cvPhotoStatus");
+    const rmBtn = $("btnRemovePhoto");
+    if (!img || !status) return;
+    if (hasPhoto) {
+      img.src = `/api/config/photo?t=${encodeURIComponent(TOKEN)}&v=${Date.now()}`;
+      img.style.display = "block";
+      status.textContent = "Profile photo ready — automatically embedded in your tailored Resume PDF.";
+      if (rmBtn) rmBtn.style.display = "inline-flex";
+    } else {
+      img.removeAttribute("src");
+      img.style.display = "none";
+      status.textContent = "No photo uploaded — resume PDF renders without a photo.";
+      if (rmBtn) rmBtn.style.display = "none";
+    }
   }
 
   function fileToBase64(file) {
@@ -2065,9 +2084,16 @@
         });
         $("cfgCvMarkdown").value = res.markdown;
         const sm = res.summary;
-        const via = res.method === "llm" ? "Formatted with AI" : (res.method === "already_structured" ? "Loaded structured CV" : "Parsed offline (connect an AI model in Step 3, then click Format CV with AI)");
-        $("cvParseSummary").textContent = `${via}: ${sm.name || "Unnamed"} · ${sm.experiences} roles (${sm.bullets} bullets) · ${sm.skill_groups} skill groups — review and click Save CV.`;
-        toast(res.method === "llm" ? "CV structured with AI! Review and click Save CV." : "CV imported — connect an AI model in Step 3 or edit, then click Save CV.");
+        if (res.method === "llm") {
+          $("cvParseSummary").textContent = `Formatted with AI: ${sm.name || "Unnamed"} · ${sm.experiences} roles (${sm.bullets} bullets) · ${sm.skill_groups} skill groups — review and click Save CV.`;
+          toast("CV structured with AI! Review and click Save CV.");
+        } else if (res.method === "already_structured") {
+          $("cvParseSummary").textContent = `Loaded structured CV: ${sm.name || "Unnamed"} · ${sm.experiences} roles (${sm.bullets} bullets) · ${sm.skill_groups} skill groups — review and click Save CV.`;
+          toast("Structured CV loaded — review and click Save CV.");
+        } else {
+          $("cvParseSummary").textContent = `Extracted raw text from ${file.name} (AI not connected: ${res.llm_error || "configure Step 3"}). Connect an AI provider/model, then click Format CV with AI.`;
+          toast("Extracted raw PDF text — select an AI model and click Format CV with AI.");
+        }
       } catch (e) {
         $("cvParseSummary").textContent = "";
         toast(`CV upload failed: ${e.message}`);
@@ -2096,12 +2122,9 @@
         if (res.method === "llm") {
           $("cvParseSummary").textContent = `Formatted with AI: ${sm.name || "Unnamed"} · ${sm.experiences} roles (${sm.bullets} bullets) · ${sm.skill_groups} skill groups — review and click Save CV.`;
           toast("CV formatted with AI! Review and click Save CV.");
-        } else if (res.method === "already_structured") {
-          $("cvParseSummary").textContent = `Already structured: ${sm.name || "Unnamed"} · ${sm.experiences} roles (${sm.bullets} bullets) · ${sm.skill_groups} skill groups.`;
-          toast("Your CV is already cleanly structured.");
         } else {
-          $("cvParseSummary").textContent = `AI unavailable (${res.llm_error || "connect a provider in Step 3"}). Used offline fallback: ${sm.experiences} roles · ${sm.skill_groups} skill groups.`;
-          toast("Connect an AI provider in Step 3 first, then click Format CV with AI.");
+          $("cvParseSummary").textContent = `AI formatting failed: ${res.llm_error || "no AI provider connected"}. Pick a working provider & model in the Top Bar or Step 3, then click Format CV with AI again.`;
+          toast(`AI formatting failed: ${res.llm_error || "check Step 3 AI settings"}`);
         }
       } catch (e) {
         $("cvParseSummary").textContent = "";
@@ -2149,6 +2172,36 @@
       finally { btn.disabled = false; }
     });
 
+    $("fileUploadPhoto").addEventListener("change", async (ev) => {
+      const file = ev.target.files && ev.target.files[0];
+      if (!file) return;
+      try {
+        const b64 = await fileToBase64(file);
+        const res = await api("/api/config/upload-photo", {
+          method: "POST",
+          body: { filename: file.name, content_base64: b64 },
+        });
+        updatePhotoPreview(Boolean(res.has_photo));
+        if ($("cfgApplyPhoto") && res.photo_path) $("cfgApplyPhoto").value = res.photo_path;
+        toast("CV profile photo saved!");
+      } catch (e) {
+        toast(`Photo upload failed: ${e.message}`);
+      } finally {
+        ev.target.value = "";
+      }
+    });
+
+    $("btnRemovePhoto").addEventListener("click", async () => {
+      try {
+        await api("/api/config/photo", { method: "DELETE" });
+        updatePhotoPreview(false);
+        if ($("cfgApplyPhoto")) $("cfgApplyPhoto").value = "";
+        toast("CV profile photo removed.");
+      } catch (e) {
+        toast(e.message);
+      }
+    });
+
     $("btnSavePrefs").addEventListener("click", async () => {
       try {
         const base = structuredClone((state.config && state.config.preferences) || {});
@@ -2179,10 +2232,23 @@
           ...(base.tailoring || {}),
           availability: $("cfgAvailability").value.trim(),
         };
-        const res = await api("/api/config/preferences", { method: "POST", body: base });
+        const res = await api("/api/config/preferences", {
+          method: "POST",
+          body: {
+            ...base,
+            _provider: $("provider").value || "",
+            _model: $("modelSelect").value || "",
+            _normalize: true,
+          },
+        });
         state.config.preferences = res.preferences;
+        $("cfgRoles").value = (res.preferences.target_roles || []).join("\n");
+        $("cfgLocations").value = (res.preferences.target_locations || []).join("\n");
+        $("cfgCurrency").value = (res.preferences.compensation && res.preferences.compensation.currency) || "USD";
+        $("cfgRegionLabel").value = (res.preferences.discovery && res.preferences.discovery.region_label) || "";
+        $("cfgRemoteRegions").value = ((res.preferences.discovery && res.preferences.discovery.remote_eligible_regions) || []).join(", ");
         $("onboardingBanner").style.display = res.onboarded ? "none" : "flex";
-        toast("Preferences saved!");
+        toast(res.normalized_with_llm ? "Preferences cleaned with AI & saved!" : "Preferences saved!");
       } catch (e) { toast(e.message); }
     });
 

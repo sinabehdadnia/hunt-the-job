@@ -60,6 +60,21 @@ flowchart LR
 
 ## 60-Second Quick Start (Linux & macOS)
 
+### One-Line Install (Recommended)
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/sinabehdadnia/hunt-the-job/main/install.sh | bash
+```
+
+Then launch from any terminal:
+
+```bash
+hunt-the-job              # opens the local Web GUI (http://127.0.0.1:8765)
+hunt-the-job --update     # pulls the latest release without touching data/
+```
+
+### Manual Install
+
 ```bash
 git clone https://github.com/sinabehdadnia/hunt-the-job.git
 cd hunt-the-job

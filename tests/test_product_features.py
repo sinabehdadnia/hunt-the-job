@@ -383,6 +383,7 @@ def test_llm_cv_structuring_and_format_endpoint(gui_env, monkeypatch):
         "- **Backend Services**: Built Go and Python microservices on Kubernetes with PostgreSQL.\n\n"
         "## Core Competencies\n\n### Backend & Cloud\nGo, Python, Kubernetes, PostgreSQL\n"
     )
+    monkeypatch.setattr(llm_mod, "ensure_local_server", lambda tasks, **kw: True)
     monkeypatch.setattr(llm_mod, "chat_text", lambda sys, usr, **kw: f"```markdown\n{formatted_md}```")
 
     res = onboarding.structure_cv_with_llm(raw_unstructured)
@@ -391,17 +392,102 @@ def test_llm_cv_structuring_and_format_endpoint(gui_env, monkeypatch):
     assert res["summary"]["experiences"] == 1
     assert res["summary"]["skill_groups"] == 1
 
+    # Explicit Format CV with AI always invokes LLM even if headings/placeholders already exist
+    mangled = "## Experience\n\n### Engineer | Employer | 01.2022 – Present\n- Worked at Orbit Cloud.\n"
+    assert onboarding._is_already_structured(mangled) is False
     status, body = gui_env.call(
         "POST",
         "/api/config/format-cv",
-        {"text": raw_unstructured},
+        {"text": mangled},
         headers={"X-Hunt-Token": "tok123", "Content-Type": "application/json"},
     )
     assert status == 200
     parsed = json.loads(body)
-    assert parsed["method"] == "llm" and parsed["summary"]["experiences"] == 1
+    assert parsed["method"] == "llm" and "Orbit Cloud" in parsed["markdown"] and parsed["summary"]["experiences"] == 1
 
-    # Graceful offline fallback when LLM is unavailable
+    # When LLM is unavailable, preserve raw extracted text verbatim instead of inserting fake Employer placeholders
     monkeypatch.setattr(llm_mod, "chat_text", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("offline")))
     fb = onboarding.structure_cv_with_llm(raw_unstructured)
-    assert fb["method"] == "heuristic" and "offline" in fb["llm_error"]
+    assert fb["method"] == "raw" and "offline" in fb["llm_error"]
+    assert "Orbit Cloud" in fb["markdown"] and "| Employer |" not in fb["markdown"]
+
+
+def test_flexible_preferences_normalization_company_link_extraction_and_photo_upload(gui_env, tmp_path, monkeypatch):
+    import base64
+
+    from src import config, linkimport
+    from src import llm as llm_mod
+
+    # 1. Flexible user preferences: deterministic cleanup + LLM polish
+    messy = {
+        "target_roles": ["software engineer, backend engineer; platform engineer"],
+        "target_locations": ["berlin; munich"],
+        "compensation": {"minimum_base_salary": 75000, "currency": "€"},
+        "discovery": {"remote_eligible_regions": ["Germany, EU"]},
+    }
+    det = onboarding.normalize_preferences_flexible(messy)
+    assert det["target_roles"] == ["software engineer", "backend engineer", "platform engineer"]
+    assert det["target_locations"] == ["berlin", "munich"]
+    assert det["compensation"]["currency"] == "EUR"
+    assert det["discovery"]["remote_eligible_regions"] == ["germany", "eu"]
+
+    monkeypatch.setattr(llm_mod, "check_local", lambda tasks: True)
+    monkeypatch.setattr(
+        llm_mod,
+        "chat_json",
+        lambda sys, usr, **kw: {
+            "target_roles": ["Software Engineer", "Backend Engineer", "Platform Engineer"],
+            "target_locations": ["Berlin", "Munich"],
+            "currency": "EUR",
+            "region_label": "Berlin / Munich",
+            "region_terms": ["berlin", "munich", "münchen"],
+            "discovery_locations": ["Berlin", "Munich"],
+            "remote_eligible_regions": ["germany", "deutschland", "eu"],
+            "experience_field": "Software Engineering",
+            "role_keywords": ["software", "backend", "platform"],
+        },
+    )
+    polished, used_llm = onboarding.normalize_preferences_with_llm(messy)
+    assert used_llm is True
+    assert polished["target_locations"] == ["Berlin", "Munich"]
+    assert "münchen" in polished["discovery"]["region_terms"]
+
+    # 2. Company name extraction from job links (prefers real company over DNS hostname)
+    html = (
+        "<html><head><title>Junior Operations Manager - Northstar Logistics Careers</title>"
+        '<meta property="og:site_name" content="Northstar Logistics">'
+        "</head><body><main><h1>Junior Operations Manager</h1><p>"
+        + ("Manage daily operations and carrier coordination across hubs. " * 12)
+        + "</p></main></body></html>"
+    )
+    posting = linkimport.extract_posting(html, "https://jobs.northstar-portal.example/role/42", "link")
+    assert posting.company == "Northstar Logistics"
+
+    # 3. CV Profile Photo upload / preview / delete
+    data_dir = tmp_path / "photo_data"
+    monkeypatch.setattr(config, "DATA_DIR", data_dir)
+    monkeypatch.setattr(config, "PREFS_PATH", data_dir / "preferences.yaml")
+    auth_hdr = {"X-Hunt-Token": "tok123", "Content-Type": "application/json"}
+
+    # Reject non-image bytes
+    st_bad, _ = gui_env.call(
+        "POST", "/api/config/upload-photo",
+        {"filename": "bad.txt", "content_base64": base64.b64encode(b"not an image").decode()},
+        headers=auth_hdr,
+    )
+    assert st_bad == 400
+
+    # Accept valid PNG
+    png_bytes = b"\x89PNG\r\n\x1a\n" + b"\x00" * 32
+    st_ok, body = gui_env.call(
+        "POST", "/api/config/upload-photo",
+        {"filename": "me.png", "content_base64": base64.b64encode(png_bytes).decode()},
+        headers=auth_hdr,
+    )
+    assert st_ok == 200 and json.loads(body)["has_photo"] is True
+    st_get, img_body = gui_env.call("GET", "/api/config/photo", headers={"X-Hunt-Token": "tok123"})
+    assert st_get == 200 and img_body == png_bytes
+
+    st_del, _ = gui_env.call("DELETE", "/api/config/photo", headers={"X-Hunt-Token": "tok123"})
+    assert st_del == 200
+    assert gui_env.call("GET", "/api/config/photo", headers={"X-Hunt-Token": "tok123"})[0] == 404
