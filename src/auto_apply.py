@@ -1023,7 +1023,7 @@ async def _execute_playwright_apply(
                         if closed.is_set() or page.is_closed() or not browser.is_connected():
                             log("  Browser closed — guided review finished.")
                             break
-                        if tid in llm._cancelled:
+                        if llm.is_cancelled(tid):
                             log("  Cancelled by user — closing review browser.")
                             raise llm.Cancelled("stopped by the user")
                         try:
