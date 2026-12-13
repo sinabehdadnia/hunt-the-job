@@ -16,27 +16,26 @@ def master_cv_text() -> str:
 
 @pytest.fixture(autouse=True)
 def _default_example_data(monkeypatch):
-    """Ensure tests run cleanly in a fresh clone with NO `data/` directory present."""
+    """Isolate tests to `data.example/` so they never depend on or touch local `data/`."""
     example = ROOT / "data.example"
-    if not (ROOT / "data").exists():
-        from src import config, discovery, evaluator, hunt, llm, outreach, pdf_engine, strengths, tailor
+    from src import config, discovery, evaluator, hunt, llm, outreach, pdf_engine, strengths, tailor
 
-        monkeypatch.setattr(config, "DATA_DIR", example)
-        monkeypatch.setattr(config, "PREFS_PATH", example / "preferences.yaml")
-        monkeypatch.setattr(config, "RESUME_PATH", example / "master_resume.md")
-        monkeypatch.setattr(config, "STRENGTHS_PATH", example / "strengths.yaml")
-        monkeypatch.setattr(llm, "PREFS_PATH", example / "preferences.yaml")
-        monkeypatch.setattr(discovery, "PREFS_PATH", example / "preferences.yaml")
-        monkeypatch.setattr(evaluator, "PREFS_PATH", example / "preferences.yaml")
-        monkeypatch.setattr(evaluator, "RESUME_PATH", example / "master_resume.md")
-        monkeypatch.setattr(hunt, "PREFS_PATH", example / "preferences.yaml")
-        monkeypatch.setattr(outreach, "RESUME_PATH", example / "master_resume.md")
-        monkeypatch.setattr(pdf_engine, "DATA_DIR", example)
-        monkeypatch.setattr(pdf_engine, "RESUME_PATH", example / "master_resume.md")
-        monkeypatch.setattr(pdf_engine, "PREFS_PATH", example / "preferences.yaml")
-        monkeypatch.setattr(strengths, "STRENGTHS_PATH", example / "strengths.yaml")
-        monkeypatch.setattr(tailor, "PREFS_PATH", example / "preferences.yaml")
-        monkeypatch.setattr(tailor, "RESUME_PATH", example / "master_resume.md")
+    monkeypatch.setattr(config, "DATA_DIR", example)
+    monkeypatch.setattr(config, "PREFS_PATH", example / "preferences.yaml")
+    monkeypatch.setattr(config, "RESUME_PATH", example / "master_resume.md")
+    monkeypatch.setattr(config, "STRENGTHS_PATH", example / "strengths.yaml")
+    monkeypatch.setattr(llm, "PREFS_PATH", example / "preferences.yaml")
+    monkeypatch.setattr(discovery, "PREFS_PATH", example / "preferences.yaml")
+    monkeypatch.setattr(evaluator, "PREFS_PATH", example / "preferences.yaml")
+    monkeypatch.setattr(evaluator, "RESUME_PATH", example / "master_resume.md")
+    monkeypatch.setattr(hunt, "PREFS_PATH", example / "preferences.yaml")
+    monkeypatch.setattr(outreach, "RESUME_PATH", example / "master_resume.md")
+    monkeypatch.setattr(pdf_engine, "DATA_DIR", example)
+    monkeypatch.setattr(pdf_engine, "RESUME_PATH", example / "master_resume.md")
+    monkeypatch.setattr(pdf_engine, "PREFS_PATH", example / "preferences.yaml")
+    monkeypatch.setattr(strengths, "STRENGTHS_PATH", example / "strengths.yaml")
+    monkeypatch.setattr(tailor, "PREFS_PATH", example / "preferences.yaml")
+    monkeypatch.setattr(tailor, "RESUME_PATH", example / "master_resume.md")
 
 
 class FakeLLM:

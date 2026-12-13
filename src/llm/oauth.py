@@ -358,8 +358,18 @@ def get_google_credentials(llm_cfg: dict | None = None) -> tuple[str, str]:
     )
 
 
+def _local_adc_file() -> Path | None:
+    env_path = os.environ.get("GOOGLE_APPLICATION_CREDENTIALS", "").strip()
+    if env_path:
+        p = Path(env_path).expanduser()
+        if p.is_file():
+            return p
+    default_adc = Path.home() / ".config" / "gcloud" / "application_default_credentials.json"
+    return default_adc if default_adc.is_file() else None
+
+
 def google_auth_status(llm_cfg: dict | None = None) -> dict:
-    """Inspect Google OAuth & ADC status without triggering interactive prompts."""
+    """Inspect Google OAuth & local ADC status instantly without network metadata-server probes."""
     project = _configured_google_project(llm_cfg)
     client_id, _ = _google_client_config(llm_cfg)
     with _oauth_lock:
@@ -371,23 +381,26 @@ def google_auth_status(llm_cfg: dict | None = None) -> dict:
             "project_id": project,
             "oauth_configured": bool(client_id),
         }
-    try:
-        import google.auth
-
-        _, default_project = google.auth.default(scopes=[GOOGLE_SCOPE])
+    adc_file = _local_adc_file()
+    if adc_file is not None:
+        adc_proj = ""
+        try:
+            adc_data = json.loads(adc_file.read_text(encoding="utf-8"))
+            adc_proj = str(adc_data.get("quota_project_id") or adc_data.get("project_id") or "").strip()
+        except Exception:
+            pass
         return {
             "connected": True,
             "method": "adc",
-            "project_id": project or str(default_project or "").strip(),
+            "project_id": project or adc_proj,
             "oauth_configured": bool(client_id),
         }
-    except Exception:
-        return {
-            "connected": False,
-            "method": "none",
-            "project_id": project,
-            "oauth_configured": bool(client_id),
-        }
+    return {
+        "connected": False,
+        "method": "none",
+        "project_id": project,
+        "oauth_configured": bool(client_id),
+    }
 
 
 def disconnect_google() -> dict:

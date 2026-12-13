@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import contextlib
 import html as html_lib
 import json
 import re
@@ -43,16 +44,28 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
 
+    def _drain_body(self, max_drain: int = 65536) -> None:
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+        except ValueError:
+            length = 0
+        if 0 < length <= max_drain:
+            with contextlib.suppress(OSError):
+                self.rfile.read(length)
+
     def _send(self, code: int, body: bytes, ctype: str, extra: dict | None = None):
-        self.send_response(code)
-        self.send_header("Content-Type", ctype)
-        self.send_header("Content-Length", str(len(body)))
-        self.send_header("Cache-Control", "no-store")
-        self.send_header("X-Content-Type-Options", "nosniff")
-        for k, v in (extra or {}).items():
-            self.send_header(k, v)
-        self.end_headers()
-        self.wfile.write(body)
+        try:
+            self.send_response(code)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            for k, v in (extra or {}).items():
+                self.send_header(k, v)
+            self.end_headers()
+            self.wfile.write(body)
+        except (BrokenPipeError, ConnectionResetError):
+            pass
 
     def _json(self, code: int, obj):
         self._send(code, json.dumps(obj).encode("utf-8"), "application/json; charset=utf-8")
@@ -305,21 +318,25 @@ class Handler(BaseHTTPRequestHandler):
 
         m = re.fullmatch(r"/api/runs/([0-9a-f]+)/cancel", path)
         if m:
+            self._drain_body()
             status = self.server.runs.cancel(m.group(1))
             return self._json(200, {"status": status}) if status else self._json(404, {"error": "unknown run"})
 
         if path == "/api/clipper/rotate":
+            self._drain_body()
             host = self.headers.get("Host") or f"127.0.0.1:{self.server.server_address[1]}"
             origin = f"http://{host}"
             tok = db.get_or_create_clip_token(rotate=True)
             return self._json(200, {"origin": origin, "bookmarklet": clipper.build_bookmarklet(origin, tok)})
 
         if path == "/api/oauth/openrouter/start":
+            self._drain_body()
             host = self.headers.get("Host") or f"127.0.0.1:{self.server.server_address[1]}"
             cb = f"http://{host}/oauth/openrouter/callback"
             return self._json(200, llm.start_openrouter_oauth(cb))
 
         if path == "/api/oauth/google/start":
+            self._drain_body()
             host = self.headers.get("Host") or f"127.0.0.1:{self.server.server_address[1]}"
             cb = f"http://{host}/oauth/google/callback"
             try:

@@ -120,7 +120,12 @@
       headers["Content-Type"] = "application/json";
       opts.body = JSON.stringify(opts.body);
     }
-    const resp = await fetch(path, { ...opts, headers });
+    let resp;
+    try {
+      resp = await fetch(path, { ...opts, headers });
+    } catch {
+      throw new Error("Cannot reach the local Hunt the Job server — check that `python main.py --gui` is running and refresh the page.");
+    }
     const data = await resp.json().catch(() => ({}));
     if (!resp.ok) throw new Error(data.error || `HTTP ${resp.status}`);
     return data;
