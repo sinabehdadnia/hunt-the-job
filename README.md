@@ -10,6 +10,20 @@
 
 ---
 
+## Screenshots
+
+| Find Jobs — Global Review Inbox & 1-Click Clipper | Saved Jobs — Verified Resume & Cover Letter Studio |
+|---|---|
+| ![Find Jobs Inbox](docs/screenshots/01-find-jobs-inbox.png) | ![Saved Jobs Studio](docs/screenshots/02-saved-jobs-studio.png) |
+
+<p align="center">
+  <img src="docs/screenshots/03-settings-providers-dark.png" alt="Setup & Settings — Local & Cloud OAuth Providers (Dark Mode)" width="85%" />
+  <br />
+  <em>Setup &amp; Settings (Dark Mode) — 4 first-class providers with live dynamic model discovery &amp; 1-click OAuth</em>
+</p>
+
+---
+
 ## Why Hunt the Job Exists
 
 Most AI job tools take your resume, sprinkle in ten buzzwords you have never touched, and call it "tailoring." When a hiring manager asks about it in an interview, good luck.
