@@ -571,7 +571,7 @@ def test_gui_inline_editing_for_job_url_documents_and_memory(temp_db, tmp_path, 
             page.fill("#editJobLocation", "Remote / Austin")
             page.fill("#editJobUrl", "https://careers.northstar.example/o/senior-cloud")
             page.click("#btnSaveJobEdit")
-            page.wait_for_timeout(400)
+            page.locator('#jobDetail h2:has-text("Senior Cloud Engineer")').wait_for(timeout=10000)
 
             assert "Senior Cloud Engineer" in page.locator("#jobDetail h2").inner_text()
             primary_href = page.locator('#jobDetail a:has-text("Open job posting")').get_attribute("href")
@@ -580,8 +580,8 @@ def test_gui_inline_editing_for_job_url_documents_and_memory(temp_db, tmp_path, 
 
             # 2. Save a different URL directly from the Apply Assistant Save URL button
             page.fill("#applyTargetUrl", "https://boards.greenhouse.io/northstar/jobs/99")
-            page.click("#btnSaveApplyUrl")
-            page.wait_for_timeout(400)
+            with page.expect_response(lambda r: f"/api/jobs/{jid}" in r.url and r.request.method == "POST"):
+                page.click("#btnSaveApplyUrl")
             assert db.get_job(jid)["url"] == "https://boards.greenhouse.io/northstar/jobs/99"
 
             # 3. Edit Cover Letter inline & re-render PDF
@@ -598,7 +598,7 @@ def test_gui_inline_editing_for_job_url_documents_and_memory(temp_db, tmp_path, 
             page.locator('#memoryList input.input').first.fill("Availability")
             page.locator('#memoryList textarea').first.fill("2 weeks notice")
             page.click('#memoryList button:has-text("Save")')
-            page.wait_for_timeout(300)
+            page.locator('#memoryList:has-text("Availability")').wait_for(timeout=10000)
             assert "Availability" in page.locator("#memoryList").inner_text()
             assert "2 weeks notice" in page.locator("#memoryList").inner_text()
 
