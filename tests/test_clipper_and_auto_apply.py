@@ -588,7 +588,7 @@ def test_gui_inline_editing_for_job_url_documents_and_memory(temp_db, tmp_path, 
             page.click("#btnEditCoverDoc")
             page.locator("#jobDetail textarea.mono").first.fill("Dear Recruiting Team,\n\nEdited cover letter with updated closing.\n")
             page.click('button:has-text("Save & Re-render PDF")')
-            page.wait_for_timeout(1200)
+            page.locator('#jobDetail:has-text("Edited cover letter with updated closing.")').wait_for(timeout=15000)
             assert "Edited cover letter with updated closing." in page.locator("#jobDetail").inner_text()
 
             # 4. Edit Memory item inline in Saved Facts & Style
