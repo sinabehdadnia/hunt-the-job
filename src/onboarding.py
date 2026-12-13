@@ -33,13 +33,21 @@ _SECTION_MAP = {
 
 
 def extract_pdf_text(data: bytes) -> str:
-    """Extract plain text from PDF bytes using pypdf or pdftotext."""
+    """Extract plain text from PDF bytes using pypdf (layout mode first) or pdftotext."""
     try:
         import io
 
         import pypdf  # type: ignore[import-not-found]
         reader = pypdf.PdfReader(io.BytesIO(data))
-        text = "\n".join((p.extract_text() or "") for p in reader.pages).strip()
+        pages = []
+        for p in reader.pages:
+            try:
+                t = p.extract_text(extraction_mode="layout") or ""
+            except Exception:
+                t = p.extract_text() or ""
+            if t.strip():
+                pages.append(t)
+        text = "\n\n".join(pages).strip()
         if text:
             return text
     except Exception:
@@ -58,8 +66,8 @@ def extract_pdf_text(data: bytes) -> str:
                     return text
 
     raise ValueError(
-        "Could not extract text from PDF. Install `pdftotext` (poppler-utils) or `pypdf`, "
-        "or upload your CV as Markdown (.md) or plain text (.txt)."
+        "Could not extract text from PDF. Install `pypdf` or `pdftotext` (poppler-utils), "
+        "or paste your CV text directly."
     )
 
 
@@ -213,6 +221,7 @@ def structure_cv_markdown(raw_text: str) -> dict:
 
     return {
         "markdown": md,
+        "method": "heuristic",
         "summary": {
             "name": cv.contact.get("name", ""),
             "email": cv.contact.get("email", ""),
@@ -223,6 +232,103 @@ def structure_cv_markdown(raw_text: str) -> dict:
             "warnings": warnings,
         },
     }
+
+
+_CV_FORMAT_SYSTEM = """You convert a candidate's raw resume/CV text into clean, structured Markdown for Hunt the Job.
+
+STRICT RULES:
+1. NEVER invent, embellish, or fabricate any job, employer, date, metric, skill, degree, or contact detail.
+2. Preserve EVERY real role, employer, date range, achievement, skill, education entry, and language from the input faithfully.
+3. Output ONLY the Markdown document — no commentary, no code fences.
+4. Use this exact section structure:
+
+# <Full Name>
+
+## Contact Information
+- **Name**: <Full Name>
+- **Email**: <email if present>
+- **Phone**: <phone if present>
+- **LinkedIn**: <url if present>
+- **GitHub**: <url if present>
+
+## Professional Profile
+<2-4 sentence summary based strictly on the resume>
+
+## Experience
+
+### <Role Title> | <Company Name> | <MM.YYYY – MM.YYYY or MM.YYYY – Present>
+- **<Short Topic>**: <Faithful bullet describing real work/impact>
+
+## Education
+- **<Degree>** | <Institution> | <Years>
+
+## Core Competencies
+
+### <Skill Group Name>
+Skill 1, Skill 2, Skill 3
+
+## Languages
+- **<Language>**: <Proficiency>
+"""
+
+
+def structure_cv_with_llm(
+    raw_text: str,
+    *,
+    provider: str | None = None,
+    model: str | None = None,
+) -> dict:
+    """Use the configured LLM to convert raw PDF/pasted CV text into structured `master_resume.md`.
+
+    Falls back to `structure_cv_markdown()` if the text is already structured or no LLM is reachable.
+    """
+    cleaned = raw_text.replace("\r\n", "\n").strip()
+    if _is_already_structured(cleaned):
+        res = structure_cv_markdown(cleaned)
+        res["method"] = "already_structured"
+        return res
+
+    from src import llm
+
+    llm_error = None
+    try:
+        with llm.provider_override(provider or None), llm.model_override(model or None):
+            out = llm.chat_text(
+                _CV_FORMAT_SYSTEM,
+                f"Convert this raw resume text into the exact structured Markdown format:\n\n{cleaned[:24000]}",
+                task="analysis",
+                temperature=0.0,
+                max_tokens=4096,
+            )
+        md = re.sub(r"^```(?:markdown|md)?\s*\n?", "", out.strip(), flags=re.I)
+        md = re.sub(r"\n?```\s*$", "", md).strip() + "\n"
+        cv = parse_cv(md)
+        if cv.experiences or cv.skills:
+            warnings = []
+            if not cv.experiences:
+                warnings.append("No experience entries detected — check '### Role | Company | Dates' headings.")
+            if not cv.skills:
+                warnings.append("No skill groups detected — check '### Group' headings under ## Core Competencies.")
+            return {
+                "markdown": md,
+                "method": "llm",
+                "summary": {
+                    "name": cv.contact.get("name", ""),
+                    "email": cv.contact.get("email", ""),
+                    "experiences": len(cv.experiences),
+                    "bullets": sum(len(e.bullets) for e in cv.experiences),
+                    "skill_groups": len(cv.skills),
+                    "languages": len(cv.languages),
+                    "warnings": warnings,
+                },
+            }
+        llm_error = "LLM output did not contain recognizable experience or skill sections."
+    except Exception as e:
+        llm_error = str(e)[:200]
+
+    fallback = structure_cv_markdown(cleaned)
+    fallback["llm_error"] = llm_error
+    return fallback
 
 
 def analyze_cover_letter_sample(raw_text: str, filename: str = "") -> dict:

@@ -376,6 +376,7 @@ class Handler(BaseHTTPRequestHandler):
         is_bulk_delete = path == "/api/jobs/delete"
         is_cfg_prefs = path == "/api/config/preferences"
         is_cfg_cv = path == "/api/config/cv"
+        is_cfg_format_cv = path == "/api/config/format-cv"
         is_cfg_upload_cv = path == "/api/config/upload-cv"
         is_cfg_upload_letter = path == "/api/config/upload-letter"
         is_cfg_test_llm = path == "/api/config/test-llm"
@@ -384,7 +385,7 @@ class Handler(BaseHTTPRequestHandler):
             path == "/api/runs", application, job_update, job_status, job_stage_details, job_note, job_outreach,
             job_apply, job_doc, inbox_approve, inbox_dismiss, inbox_restore,
             is_memory_create, memory_update, is_search, is_bulk_delete,
-            is_cfg_prefs, is_cfg_cv, is_cfg_upload_cv, is_cfg_upload_letter, is_cfg_test_llm,
+            is_cfg_prefs, is_cfg_cv, is_cfg_format_cv, is_cfg_upload_cv, is_cfg_upload_letter, is_cfg_test_llm,
         ])
         if not known_route:
             return self._json(404, {"error": "not found"})
@@ -485,16 +486,46 @@ class Handler(BaseHTTPRequestHandler):
                 md = str(data.get("markdown") or "").strip()
                 if len(md) < 40:
                     raise ValueError("Master CV content is too short.")
+                provider = str(data.get("provider") or "").strip() or None
+                model = str(data.get("model") or "").strip() or None
+                if not onboarding._is_already_structured(md):
+                    parsed = onboarding.structure_cv_with_llm(md, provider=provider, model=model)
+                    if parsed["method"] == "llm":
+                        md = parsed["markdown"].strip()
+                else:
+                    parsed = onboarding.structure_cv_markdown(md)
                 config.RESUME_PATH.parent.mkdir(parents=True, exist_ok=True)
                 config.RESUME_PATH.write_text(md + "\n", encoding="utf-8")
-                parsed = onboarding.structure_cv_markdown(md)
-                return self._json(200, {"saved": True, "summary": parsed["summary"], "onboarded": config.is_onboarded()})
+                return self._json(200, {
+                    "saved": True,
+                    "markdown": md,
+                    "method": parsed.get("method", "already_structured"),
+                    "llm_error": parsed.get("llm_error"),
+                    "summary": parsed["summary"],
+                    "onboarded": config.is_onboarded(),
+                })
+            if is_cfg_format_cv:
+                raw_txt = str(data.get("text") or data.get("markdown") or "").strip()
+                if len(raw_txt) < 40:
+                    raise ValueError("Paste your CV text first (at least a few lines).")
+                provider = str(data.get("provider") or "").strip() or None
+                model = str(data.get("model") or "").strip() or None
+                res = onboarding.structure_cv_with_llm(raw_txt, provider=provider, model=model)
+                return self._json(200, res)
             if is_cfg_upload_cv:
                 fname = str(data.get("filename") or "cv.txt")
                 raw_b64 = str(data.get("content_base64") or "")
                 raw_bytes = base64.b64decode(raw_b64) if raw_b64 else str(data.get("text") or "").encode("utf-8")
                 extracted = onboarding.extract_document_text(fname, raw_bytes)
-                return self._json(200, onboarding.structure_cv_markdown(extracted))
+                provider = str(data.get("provider") or "").strip() or None
+                model = str(data.get("model") or "").strip() or None
+                use_llm = bool(data.get("use_llm", True))
+                res = (
+                    onboarding.structure_cv_with_llm(extracted, provider=provider, model=model)
+                    if use_llm
+                    else onboarding.structure_cv_markdown(extracted)
+                )
+                return self._json(200, res)
             if is_cfg_upload_letter:
                 fname = str(data.get("filename") or "cover_letter.txt")
                 raw_b64 = str(data.get("content_base64") or "")

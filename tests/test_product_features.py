@@ -364,3 +364,44 @@ def test_international_sources_normalize_and_ingest(temp_db, monkeypatch):
     monkeypatch.delenv("ADZUNA_APP_KEY", raising=False)
     st = global_boards.discover_adzuna({}, log=lambda m: None)
     assert st.errors == 0 and st.new == 0
+
+
+def test_llm_cv_structuring_and_format_endpoint(gui_env, monkeypatch):
+    from src import llm as llm_mod
+
+    raw_unstructured = (
+        "Jordan Lee\njordan.lee@example.com\n"
+        "Staff Backend Engineer at Orbit Cloud from 2022 to Present.\n"
+        "Built Go and Python microservices on Kubernetes with PostgreSQL.\n"
+        "Skills: Go, Python, Kubernetes, PostgreSQL.\n"
+    )
+    formatted_md = (
+        "# Jordan Lee\n\n"
+        "## Contact Information\n- **Name**: Jordan Lee\n- **Email**: jordan.lee@example.com\n\n"
+        "## Professional Profile\nStaff Backend Engineer specializing in Go, Python, and Kubernetes.\n\n"
+        "## Experience\n\n### Staff Backend Engineer | Orbit Cloud | 01.2022 – Present\n"
+        "- **Backend Services**: Built Go and Python microservices on Kubernetes with PostgreSQL.\n\n"
+        "## Core Competencies\n\n### Backend & Cloud\nGo, Python, Kubernetes, PostgreSQL\n"
+    )
+    monkeypatch.setattr(llm_mod, "chat_text", lambda sys, usr, **kw: f"```markdown\n{formatted_md}```")
+
+    res = onboarding.structure_cv_with_llm(raw_unstructured)
+    assert res["method"] == "llm"
+    assert res["summary"]["name"] == "Jordan Lee"
+    assert res["summary"]["experiences"] == 1
+    assert res["summary"]["skill_groups"] == 1
+
+    status, body = gui_env.call(
+        "POST",
+        "/api/config/format-cv",
+        {"text": raw_unstructured},
+        headers={"X-Hunt-Token": "tok123", "Content-Type": "application/json"},
+    )
+    assert status == 200
+    parsed = json.loads(body)
+    assert parsed["method"] == "llm" and parsed["summary"]["experiences"] == 1
+
+    # Graceful offline fallback when LLM is unavailable
+    monkeypatch.setattr(llm_mod, "chat_text", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("offline")))
+    fb = onboarding.structure_cv_with_llm(raw_unstructured)
+    assert fb["method"] == "heuristic" and "offline" in fb["llm_error"]

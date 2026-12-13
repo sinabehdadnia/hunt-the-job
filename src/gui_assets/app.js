@@ -2050,17 +2050,65 @@
     $("fileUploadCv").addEventListener("change", async (ev) => {
       const file = ev.target.files && ev.target.files[0];
       if (!file) return;
+      $("cvParseSummary").textContent = `Reading ${file.name} and structuring with AI…`;
       try {
         const b64 = await fileToBase64(file);
         const res = await api("/api/config/upload-cv", {
           method: "POST",
-          body: { filename: file.name, content_base64: b64 },
+          body: {
+            filename: file.name,
+            content_base64: b64,
+            provider: $("provider").value || "",
+            model: $("modelSelect").value || "",
+            use_llm: true,
+          },
         });
         $("cfgCvMarkdown").value = res.markdown;
         const sm = res.summary;
-        $("cvParseSummary").textContent = `Imported ${file.name}: ${sm.name || "Unnamed"} · ${sm.experiences} roles (${sm.bullets} bullets) — review and click Save CV.`;
-        toast("CV parsed! Review and click Save CV.");
-      } catch (e) { toast(`CV upload failed: ${e.message}`); }
+        const via = res.method === "llm" ? "Formatted with AI" : (res.method === "already_structured" ? "Loaded structured CV" : "Parsed offline (connect an AI model in Step 3, then click Format CV with AI)");
+        $("cvParseSummary").textContent = `${via}: ${sm.name || "Unnamed"} · ${sm.experiences} roles (${sm.bullets} bullets) · ${sm.skill_groups} skill groups — review and click Save CV.`;
+        toast(res.method === "llm" ? "CV structured with AI! Review and click Save CV." : "CV imported — connect an AI model in Step 3 or edit, then click Save CV.");
+      } catch (e) {
+        $("cvParseSummary").textContent = "";
+        toast(`CV upload failed: ${e.message}`);
+      } finally {
+        ev.target.value = "";
+      }
+    });
+
+    $("btnFormatCvAi").addEventListener("click", async () => {
+      const raw = ($("cfgCvMarkdown").value || "").trim();
+      if (raw.length < 40) { toast("Paste your resume text or upload a file first."); return; }
+      const btn = $("btnFormatCvAi");
+      btn.disabled = true;
+      $("cvParseSummary").textContent = "Formatting CV with AI…";
+      try {
+        const res = await api("/api/config/format-cv", {
+          method: "POST",
+          body: {
+            text: raw,
+            provider: $("provider").value || "",
+            model: $("modelSelect").value || "",
+          },
+        });
+        $("cfgCvMarkdown").value = res.markdown;
+        const sm = res.summary;
+        if (res.method === "llm") {
+          $("cvParseSummary").textContent = `Formatted with AI: ${sm.name || "Unnamed"} · ${sm.experiences} roles (${sm.bullets} bullets) · ${sm.skill_groups} skill groups — review and click Save CV.`;
+          toast("CV formatted with AI! Review and click Save CV.");
+        } else if (res.method === "already_structured") {
+          $("cvParseSummary").textContent = `Already structured: ${sm.name || "Unnamed"} · ${sm.experiences} roles (${sm.bullets} bullets) · ${sm.skill_groups} skill groups.`;
+          toast("Your CV is already cleanly structured.");
+        } else {
+          $("cvParseSummary").textContent = `AI unavailable (${res.llm_error || "connect a provider in Step 3"}). Used offline fallback: ${sm.experiences} roles · ${sm.skill_groups} skill groups.`;
+          toast("Connect an AI provider in Step 3 first, then click Format CV with AI.");
+        }
+      } catch (e) {
+        $("cvParseSummary").textContent = "";
+        toast(`Format failed: ${e.message}`);
+      } finally {
+        btn.disabled = false;
+      }
     });
 
     $("fileUploadLetter").addEventListener("change", async (ev) => {
@@ -2079,11 +2127,26 @@
     });
 
     $("btnSaveCv").addEventListener("click", async () => {
+      const btn = $("btnSaveCv");
+      btn.disabled = true;
       try {
-        const res = await api("/api/config/cv", { method: "POST", body: { markdown: $("cfgCvMarkdown").value } });
+        const res = await api("/api/config/cv", {
+          method: "POST",
+          body: {
+            markdown: $("cfgCvMarkdown").value,
+            provider: $("provider").value || "",
+            model: $("modelSelect").value || "",
+          },
+        });
+        if (res.markdown) $("cfgCvMarkdown").value = res.markdown;
+        if (res.summary) {
+          const sm = res.summary;
+          $("cvParseSummary").textContent = `Saved CV: ${sm.name || "Unnamed"} · ${sm.experiences} roles (${sm.bullets} bullets) · ${sm.skill_groups} skill groups`;
+        }
         $("onboardingBanner").style.display = res.onboarded ? "none" : "flex";
-        toast("CV saved!");
+        toast(res.method === "llm" ? "CV formatted with AI and saved!" : "CV saved!");
       } catch (e) { toast(e.message); }
+      finally { btn.disabled = false; }
     });
 
     $("btnSavePrefs").addEventListener("click", async () => {
